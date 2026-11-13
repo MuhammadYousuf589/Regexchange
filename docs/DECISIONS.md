@@ -43,3 +43,16 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   parse() output stays well below (<400 nodes, height ~135 at 256 chars).
 - D-026 Diagnostic caps: <=20 per-character diagnostics + 1 summary; pattern_too_long span fixed [256,257);
   repeat bounds longer than 6 digits are not echoed in messages.
+## T03 interpretations (developer-proposed 2026-11-14; accepted by independent code review)
+- D-027 DFA sink id = its BFS discovery position (not fixed); DFA.sink is None when no transition is missing.
+- D-028 Per-side counters are per automaton build (peak kept), not cumulative across rebuilds.
+- D-029 Deadline trips only when elapsed > limit (exactly 2.0s allowed); NFA build checks every 256 allocations.
+- D-030 Limits may be lowered (>=1) only via Budget constructor (tests); values above defaults raise ValueError.
+- D-031 Symbol classes: coarsest partition of 0..127 preserving every edge label, ordered by smallest code;
+  canonical DFA ids equal those of a per-code ascending BFS. T04 minimization performs language reduction.
+- D-032 Budget immutable after construction (read-only mapping/properties; guards request-driven or
+  accidental change, not same-process malicious code). Clock: bad first reading => ValueError; bad or
+  backwards later reading => deadline exceeded (fail closed); constant fake clock allowed.
+- D-033 Hand-built ASTs that exhaust Python recursion => ValueError("AST too deep") at build_nfa boundary;
+  parse() output cannot reach it. compile_pattern checks the deadline before parsing.
+- D-034 automata.joint_classes(a, b): joint symbol partition ordered by smallest code, for T05 product BFS.

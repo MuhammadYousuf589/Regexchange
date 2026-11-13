@@ -8,7 +8,7 @@ Statuses NOT_STARTED, IN_PROGRESS, IN_REVIEW, TESTING, BLOCKED, COMPLETED.
 |---|---|---|---|---|---|---|---|
 | T01 | NFR-004,NFR-007 | Scaffold package, tools and CI | none | developer | Install package; real quality commands runnable; no empty-suite success claim. | COMPLETED | docs/evidence/T01.md (CI NOT_RUN) |
 | T02 | FR-001,FR-002 | Language front end | T01 | developer | LANG-01/02 including spans and unsupported syntax pass. | COMPLETED | docs/evidence/T02.md |
-| T03 | FR-003,FR-004,FR-013 | NFA/DFA and budget enforcement | T02 | developer | AUTO-01/02 and allocation-limit tests pass. | IN_PROGRESS | Dispatched 2026-11-14 |
+| T03 | FR-003,FR-004,FR-013 | NFA/DFA and budget enforcement | T02 | developer | AUTO-01/02 and allocation-limit tests pass. | TESTING | docs/evidence/T03.md (QA pending) |
 | T04 | FR-005,FR-008 | Minimization and tracing | T03 | developer | AUTO-03/TRACE-01 preserve acceptance. | NOT_STARTED | Not run |
 | T05 | FR-006,FR-007,FR-014 | Product comparison and reports | T04 | developer | CMP-01/02 shortest witnesses, epsilon and unknown status pass. | NOT_STARTED | Not run |
 | T06 | FR-010,FR-011 | CLI and regression bundles | T05 | developer | EXPORT-01/CLI-01 round trips, codes and overwrite checks. | NOT_STARTED | Not run |
