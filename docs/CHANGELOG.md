@@ -6,3 +6,4 @@ No application code implemented.
 2026-11-14 T01: package scaffold, quality gates (ruff/mypy/pytest/build/pip check), CI workflow, .gitattributes; 75 smoke tests; review fixes applied.
 2026-11-14 T02: lexer, parser, immutable AST with spans, validation and diagnostics; 430 tests total; review/security fixes applied.
 2026-11-14 T03: Thompson NFA, subset DFA with sink and symbol classes, immutable budgets enforced during expansion; 1151 tests.
+2026-11-14 T04: Hopcroft minimization with canonical numbering, MinimizedDFA, bounded tracing; review/security fixes; 1756 tests.

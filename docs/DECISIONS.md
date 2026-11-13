@@ -56,3 +56,17 @@ These pick one reading of ambiguous approved text; none changes approved semanti
 - D-033 Hand-built ASTs that exhaust Python recursion => ValueError("AST too deep") at build_nfa boundary;
   parse() output cannot reach it. compile_pattern checks the deadline before parsing.
 - D-034 automata.joint_classes(a, b): joint symbol partition ordered by smallest code, for T05 product BFS.
+## T04 interpretations (developer-proposed 2026-11-14; accepted by independent code review)
+- D-035 MinimizedDFA is a separate model; its `sink` = the unique dead state (rejecting, absorbing, cannot
+  reach acceptance), None if none. Differs from DFA.sink (empty NFA subset). Source metadata only in
+  MinimizationResult.blocks (sorted original ids).
+- D-036 Minimization merges symbol classes to the coarsest partition preserving the minimal transition
+  function, then BFS-numbers states by ascending smallest code, so equal languages => equal MinimizedDFA.
+- D-037 Minimization admits no count budget (never adds states); it checks the shared request deadline.
+  Unreachable states dropped; `before` = input num_states; report minimized_states = after.
+- D-038 Trace: check order automaton -> max_length (0..4096, cannot be raised) -> str type -> length
+  (span [max_length, max_length+1)) -> first non-ASCII char (exact span). No budget for trace (<=4096 steps).
+- D-039 Trace input must be exactly `str` (subclasses => TypeError); max_length non-int/bool => TypeError,
+  out of 0..4096 => ValueError. DFA/MinimizedDFA containers must be exact tuples/frozensets, start exactly int 0.
+- D-040 dfa.accepts is an internal helper (no 4096 cap). CLI/HTTP adapters (T06/T07) must validate trace
+  input via check_trace_input; T05 product BFS runs on MinimizedDFA where `sink` is the unique dead state.

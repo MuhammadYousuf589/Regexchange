@@ -26,6 +26,16 @@ DFA
     They are rejecting and may be absorbing, but they are not ``sink``. Minimization (T04)
     and comparison (T05) must not assume ``sink`` is the only dead state.
 
+MinimizedDFA (T04)
+    Minimal complete DFA over 0..127 with the same query interface as ``DFA`` (``step``,
+    ``row``, ``transitions``, ``is_accepting``, ``classes``, ``class_of``, ``table``,
+    ``start == 0``, ``num_states``/``dfa_states``). It has no ``subsets``: source metadata
+    (minimized state -> original DFA states) lives in ``MinimizationResult.blocks``, never in
+    state identity. ``classes`` is the coarsest partition of 0..127 under which the minimal
+    transition function is constant, so two patterns with equal languages yield *equal*
+    ``MinimizedDFA`` values. ``sink`` is the unique dead state (rejecting, absorbing, cannot
+    reach acceptance) or ``None`` when every state can still reach acceptance.
+
 Validation cost: ``__post_init__`` checks each distinct edge-label object once (subset test
 against ``ALPHABET_SET``) and checks state ids with an inline loop, so validating a model
 costs far less than building it.
@@ -35,10 +45,19 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Protocol
 
 from ..language.ast import ASCII_SIZE
 
-__all__ = ["ALPHABET", "ALPHABET_SET", "ASCII_SIZE", "DFA", "NFA"]
+__all__ = [
+    "ALPHABET",
+    "ALPHABET_SET",
+    "ASCII_SIZE",
+    "DFA",
+    "NFA",
+    "Automaton",
+    "MinimizedDFA",
+]
 
 ALPHABET: tuple[int, ...] = tuple(range(ASCII_SIZE))
 ALPHABET_SET: frozenset[int] = frozenset(ALPHABET)
@@ -54,6 +73,27 @@ def _ids_ok(values: Iterable[object], count: int) -> bool:
         if type(value) is not int or not 0 <= value < count:
             return False
     return True
+
+
+def _shape_ok(
+    start: object,
+    accepting: object,
+    classes: object,
+    class_of: object,
+    table: object,
+) -> bool:
+    """Exact container types (SEC-2/3): ``start`` is the plain int 0, ``accepting`` a
+    frozenset, ``classes`` a tuple of frozensets, ``class_of``/``table``/rows tuples.
+    Element ranges (plain ints, not bool) are checked separately by ``_ids_ok``."""
+    if type(start) is not int or start != 0:
+        return False
+    if type(accepting) is not frozenset:
+        return False
+    if type(classes) is not tuple or not all(type(c) is frozenset for c in classes):
+        return False
+    if type(class_of) is not tuple or type(table) is not tuple:
+        return False
+    return all(type(row) is tuple for row in table)
 
 
 def _codes_ok(codes: object) -> bool:
@@ -120,8 +160,10 @@ class DFA:
         n = self.num_states
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
             raise ValueError("DFA needs at least one state")
-        if self.start != 0:
-            raise ValueError("canonical DFA start state is 0")
+        if not _shape_ok(self.start, self.accepting, self.classes, self.class_of, self.table):
+            raise ValueError("DFA start must be the int 0 and its tables exact tuples/frozensets")
+        if type(self.subsets) is not tuple or not all(type(x) is frozenset for x in self.subsets):
+            raise ValueError("DFA subsets must be a tuple of frozensets")
         if not isinstance(self.accepting, frozenset) or not _ids_ok(self.accepting, n):
             raise ValueError("DFA accepting state out of range")
         k = len(self.classes)
@@ -156,6 +198,125 @@ class DFA:
     @property
     def dfa_states(self) -> int:
         """State count including the sink, for metrics."""
+        return self.num_states
+
+    def step(self, state: int, code: int) -> int:
+        """Target of ``state`` on ASCII ``code`` (total: always a valid state)."""
+        if not _state_ok(state, self.num_states):
+            raise ValueError("state out of range")
+        if not _state_ok(code, ASCII_SIZE):
+            raise ValueError("code must be an ASCII code 0..127")
+        return self.table[state][self.class_of[code]]
+
+    def row(self, state: int) -> tuple[int, ...]:
+        """Targets of ``state`` for every code 0..127, indexed by code."""
+        if not _state_ok(state, self.num_states):
+            raise ValueError("state out of range")
+        targets = self.table[state]
+        return tuple(targets[c] for c in self.class_of)
+
+    @property
+    def transitions(self) -> tuple[tuple[int, ...], ...]:
+        """Full ``num_states x 128`` table indexed ``[state][code]`` (built on access)."""
+        return tuple(self.row(s) for s in range(self.num_states))
+
+    def is_accepting(self, state: int) -> bool:
+        """Whether ``state`` is accepting."""
+        if not _state_ok(state, self.num_states):
+            raise ValueError("state out of range")
+        return state in self.accepting
+
+
+class Automaton(Protocol):
+    """Read-only query interface shared by :class:`DFA` and :class:`MinimizedDFA`."""
+
+    @property
+    def num_states(self) -> int: ...
+    @property
+    def accepting(self) -> frozenset[int]: ...
+    @property
+    def classes(self) -> tuple[frozenset[int], ...]: ...
+    @property
+    def class_of(self) -> tuple[int, ...]: ...
+    @property
+    def table(self) -> tuple[tuple[int, ...], ...]: ...
+    @property
+    def sink(self) -> int | None: ...
+    @property
+    def start(self) -> int: ...
+    @property
+    def dfa_states(self) -> int: ...
+
+    def step(self, state: int, code: int) -> int: ...
+    def row(self, state: int) -> tuple[int, ...]: ...
+    def is_accepting(self, state: int) -> bool: ...
+
+
+@dataclass(frozen=True, slots=True)
+class MinimizedDFA:
+    """Minimal complete canonical DFA over 0..127 (see module docstring).
+
+    Structural invariants are validated here; minimality, the coarsest class partition and
+    the uniqueness of the dead state are guaranteed by ``minimize`` and checked by tests.
+
+    No state cap (SEC-4): a hand-built model may have any number of states; validation costs
+    ``O(states x classes)``. Public entry points only produce minimized DFAs from budgeted
+    DFAs, so they never exceed ``DFA_STATE_LIMIT`` (2000) states.
+    """
+
+    num_states: int
+    accepting: frozenset[int]
+    classes: tuple[frozenset[int], ...]
+    class_of: tuple[int, ...]
+    table: tuple[tuple[int, ...], ...]
+    sink: int | None
+    start: int = 0
+
+    def __post_init__(self) -> None:
+        n = self.num_states
+        if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+            raise ValueError("minimized DFA needs at least one state")
+        if not _shape_ok(self.start, self.accepting, self.classes, self.class_of, self.table):
+            raise ValueError(
+                "minimized DFA start must be the int 0 and its tables exact tuples/frozensets"
+            )
+        if not isinstance(self.accepting, frozenset) or not _ids_ok(self.accepting, n):
+            raise ValueError("minimized DFA accepting state out of range")
+        k = len(self.classes)
+        if len(self.class_of) != ASCII_SIZE or not _ids_ok(self.class_of, k):
+            raise ValueError("minimized DFA class_of must map every code 0..127 to a class")
+        covered: set[int] = set()
+        previous_min = -1
+        for index, cls in enumerate(self.classes):
+            if not _codes_ok(cls) or covered & cls:
+                raise ValueError("minimized DFA classes must be disjoint non-empty ASCII sets")
+            if min(cls) <= previous_min:
+                raise ValueError("minimized DFA classes must be ordered by smallest code")
+            previous_min = min(cls)
+            covered |= cls
+            if not all(self.class_of[c] == index for c in cls):
+                raise ValueError("minimized DFA class_of disagrees with classes")
+        if covered != ALPHABET_SET:
+            raise ValueError("minimized DFA classes must partition 0..127")
+        if len(self.table) != n:
+            raise ValueError("minimized DFA table must have one row per state")
+        for row in self.table:
+            if len(row) != k or not _ids_ok(row, n):
+                raise ValueError("minimized DFA transition table must be total")
+        if self.sink is not None:
+            if not _state_ok(self.sink, n) or self.sink in self.accepting:
+                raise ValueError("minimized DFA sink must be a rejecting state")
+            if any(t != self.sink for t in self.table[self.sink]):
+                raise ValueError("minimized DFA sink must be absorbing")
+
+    @property
+    def dfa_states(self) -> int:
+        """State count including the sink, for metrics (``minimized_states``)."""
+        return self.num_states
+
+    @property
+    def minimized_states(self) -> int:
+        """Alias of :attr:`num_states` matching the report metric name."""
         return self.num_states
 
     def step(self, state: int, code: int) -> int:

@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections import deque
 
 from ..analysis.budget import Budget, Side, check_side
-from .models import ALPHABET, ASCII_SIZE, DFA, NFA
+from .models import ALPHABET, ASCII_SIZE, DFA, NFA, Automaton
 from .nfa import closure_of_valid
 
 __all__ = ["accepts", "build_dfa", "joint_classes", "symbol_classes"]
@@ -109,7 +109,7 @@ def build_dfa(nfa: NFA, budget: Budget, side: Side | None = None) -> DFA:
     return dfa
 
 
-def joint_classes(first: DFA, second: DFA) -> tuple[frozenset[int], ...]:
+def joint_classes(first: Automaton, second: Automaton) -> tuple[frozenset[int], ...]:
     """Partition of 0..127 by ``(first class, second class)``, ordered by smallest code.
 
     Codes in one joint class move both DFAs identically, so a product search (T05) may
@@ -121,7 +121,7 @@ def joint_classes(first: DFA, second: DFA) -> tuple[frozenset[int], ...]:
     return tuple(frozenset(codes) for codes in groups.values())
 
 
-def accepts(dfa: DFA, text: str) -> bool:
+def accepts(dfa: Automaton, text: str) -> bool:
     """Full-match acceptance of ``text``; ``ValueError`` for non-str or non-ASCII input."""
     if not isinstance(text, str):
         raise ValueError("text must be a str")
