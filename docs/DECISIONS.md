@@ -70,3 +70,19 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   out of 0..4096 => ValueError. DFA/MinimizedDFA containers must be exact tuples/frozensets, start exactly int 0.
 - D-040 dfa.accepts is an internal helper (no 4096 cap). CLI/HTTP adapters (T06/T07) must validate trace
   input via check_trace_input; T05 product BFS runs on MinimizedDFA where `sink` is the unique dead state.
+## T05 interpretations (developer-proposed 2026-11-14; accepted by independent code review)
+- D-041 Product BFS prunes pairs from which no unresolved direction can still be witnessed (added needs
+  new side alive, removed needs old side alive; alive = not MinimizedDFA.sink). visited_pairs counts
+  admitted (discovered) pairs incl. start; product budget N allowed, N+1 aborts.
+- D-042 A witness found before a limit trips is final and complete (BFS discovery order = shortlex order).
+  metrics.partial is true exactly when status is INCONCLUSIVE; "changed" proved early is not partial.
+- D-043 compare_patterns raises InvalidPatternsError (subclasses Exception, NOT ValueError) carrying both sides'
+  diagnostics; report.diagnostics is therefore always [] (field kept for schema). Adapters must catch
+  InvalidPatternsError before generic ValueError.
+- D-044 Graph JSON per side {nfa, dfa, minimized}; each {kind, omitted, reason, states, start, accepting,
+  sink, edges} (extra `sink` key for UI). Labels printable ASCII; space shown as \x20; - and ^ escaped.
+- D-045 Witness length is not capped (bounded by product budget); may exceed trace limit 4096 — T06/T08
+  must handle tracing long witnesses (e.g. skip/truncate trace with explanation).
+- D-046 analyze_patterns(old, new) -> Analysis(report, old/new SideAnalysis{ast, nfa, dfa, minimized})
+  for T06 export / T07; compare_patterns = analyze_patterns(...).report. Graph labels: single code bare,
+  one run of >=3 codes "a-c", any other set bracketed ("[ab]").

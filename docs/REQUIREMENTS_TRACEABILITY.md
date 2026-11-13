@@ -10,15 +10,15 @@ Update implementation/test/evidence paths after each task, never mark done on as
 | FR-003 | P0 | AUTO-01 | T03 | src/regex_change/automata/nfa.py | tests/unit/test_nfa.py PASS (docs/evidence/T03.md) |
 | FR-004 | P0 | AUTO-02 | T03 | src/regex_change/automata/dfa.py | tests/unit/test_dfa.py PASS (docs/evidence/T03.md) |
 | FR-005 | P1 | AUTO-03 | T04 | src/regex_change/automata/minimize.py | tests/unit/test_minimize.py PASS (docs/evidence/T04.md) |
-| FR-006 | P0 | CMP-01 | T05 | Not implemented | Not run |
-| FR-007 | P0 | CMP-02 | T05 | Not implemented | Not run |
+| FR-006 | P0 | CMP-01 | T05 | src/regex_change/analysis/compare.py | tests/unit/test_compare.py PASS (docs/evidence/T05.md) |
+| FR-007 | P0 | CMP-02 | T05 | src/regex_change/analysis/compare.py | tests/unit/test_compare.py PASS (docs/evidence/T05.md) |
 | FR-008 | P1 | TRACE-01 | T04 | src/regex_change/automata/trace.py | tests/unit/test_trace.py PASS (docs/evidence/T04.md) |
 | FR-009 | P1 | UI-01 | T08 | Not implemented | Not run |
 | FR-010 | P1 | EXPORT-01 | T06 | Not implemented | Not run |
 | FR-011 | P0 | CLI-01 | T06 | Not implemented | Not run |
 | FR-012 | P1 | UI-02 | T08 | Not implemented | Not run |
 | FR-013 | P0 | LIMIT-01 | T03,T07 | analysis/budget.py (core); HTTP part T07 | core PASS (docs/evidence/T03.md); HTTP NOT_RUN |
-| FR-014 | P1 | API-01 | T05,T07 | Not implemented | Not run |
+| FR-014 | P1 | API-01 | T05,T07 | analysis/report.py (schema); HTTP T07 | schema PASS (docs/evidence/T05.md); HTTP NOT_RUN |
 | NFR-001 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-002 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-003 | See SRS | See testing strategy | See plan | Not implemented | Not run |
