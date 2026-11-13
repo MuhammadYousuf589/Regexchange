@@ -1,0 +1,1 @@
+Use qa-engineer on task $ARGUMENTS or changed requirements. Execute acceptance/negative checks; release uses python scripts/verify.py --application. Record commands/exit codes and pending browser/OS checks.

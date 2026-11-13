@@ -1,0 +1,58 @@
+{
+  "dialect": "ascii-fullmatch-v1",
+  "cases": [
+    {
+      "old": "a|b",
+      "new": "[ab]",
+      "relation": "equivalent",
+      "added": null,
+      "removed": null
+    },
+    {
+      "old": "a",
+      "new": "a|b",
+      "relation": "expanded",
+      "added": "b",
+      "removed": null
+    },
+    {
+      "old": "a*",
+      "new": "a+",
+      "relation": "narrowed",
+      "added": null,
+      "removed": ""
+    },
+    {
+      "old": "a",
+      "new": "b",
+      "relation": "changed",
+      "added": "b",
+      "removed": "a"
+    },
+    {
+      "old": "",
+      "new": "()",
+      "relation": "equivalent",
+      "added": null,
+      "removed": null
+    },
+    {
+      "old": "a{2}",
+      "new": "aa",
+      "relation": "equivalent",
+      "added": null,
+      "removed": null
+    }
+  ],
+  "invalid": [
+    "(?=a)",
+    "(a)\\1",
+    "(?i)a",
+    "^a$",
+    "[z-a]",
+    "a{4,2}",
+    "a*?",
+    "[]",
+    "\u00e9"
+  ]
+}

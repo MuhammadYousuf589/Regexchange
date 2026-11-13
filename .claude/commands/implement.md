@@ -1,0 +1,1 @@
+Task ID is $ARGUMENTS; absent means earliest eligible. Require scope approval. Delegate developer with owned files and contracts; follow ORCHESTRATION review/fix/test/evidence loop. Do not change scope.

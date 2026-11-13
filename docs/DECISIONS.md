@@ -1,0 +1,29 @@
+# Decisions
+D-001 APPROVED 2026-11-14 ASCII full match; D-002 APPROVED Python/FastAPI/vanilla JS;
+D-003 APPROVED own algorithms, oracle-only external engines;
+D-004 APPROVED inconclusive on limits; D-005 APPROVED main-thread agent orchestration.
+(User approval recorded in APPROVAL.md.) D-006 superseded: implementation starting.
+Record actual approval, alternatives, rationale and affected requirements for changes.
+
+## Interpretations within approved text (main coordinator, 2026-11-14, from auditor preflight)
+These pick one reading of ambiguous approved text; none changes approved semantics.
+- D-007 Pattern length (256 raw source chars), group nesting depth (32) and repeat bound (100)
+  are VALIDATION diagnostics (invalid: compare exit 2 / HTTP 422), per FR-002 "before automata
+  expansion". Only NFA/DFA/product/deadline limits yield INCONCLUSIVE (exit 3 / HTTP 200).
+- D-008 "AST depth" = group nesting depth (bounds parser recursion).
+- D-009 Budget trip rule: N allowed, abort on attempt to create N+1. DFA count includes the
+  materialized rejecting sink. Product budget counts visited pairs. 2s deadline uses a
+  monotonic clock and covers one whole request (both compiles + comparison).
+- D-010 Witness order: shortest, then lexicographically smallest by ASCII code 0..127. BFS
+  checks acceptance before expansion ("" first), expands symbols ascending, first parent kept.
+  If symbol classes are used, emit the smallest code in the class. Verify vs brute force.
+- D-011 INCONCLUSIVE with one verified witness: top-level relation/booleans null, compare exit 3,
+  per-direction completeness flags retained.
+- D-012 CLI export when inconclusive: write no file, exit 3 (matches API). check-cases exit:
+  malformed bundle 2, limit 3, mismatch 1.
+- D-013 Class range endpoints: single-character escapes (\n \r \t \xHH, escaped metachars)
+  allowed; set escapes (\d \w \s \D \W \S) not allowed. \xHH accepts either hex case, 00-7F only.
+- D-014 FR-008 "trace through both DFAs": trace command/endpoint traces one pattern (per API);
+  comparison UI/report traces witnesses through both sides by invoking it per side.
+- D-015 T01 declares no console entry point (cli.py is T06); FastAPI/uvicorn deps added at T07.
+  `serve` (FR-011) is verified at T07; T05 covers API-01 report schema only, HTTP parity at T07.

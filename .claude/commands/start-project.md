@@ -1,0 +1,1 @@
+Follow CLAUDE.md startup protocol. Inspect repo, approval and tools. Obtain one consolidated approval if missing. Then project-manager planning, auditor preflight and sequential implementation/review/test loop; continue eligible tasks.
