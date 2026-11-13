@@ -10,3 +10,5 @@ Track issue ID, severity, evidence, affected requirements, owner, remedy, status
 - ISS-002 (medium, NFR-004): CI workflow never executed (no remote; push not permitted). Linux, Windows runner and Python 3.12 unverified; lock frozen on Win/3.15 may not install on 3.12/Linux. Owner: user to authorize CI. Status: OPEN.
 - ISS-003 (low): forbidden-import scanner catches literal module names only; computed dynamic imports need human review each task. Status: ACCEPTED.
 - ISS-004 (low): traceability gaps from preflight (NFR rows lack task/acceptance detail; SRS/spec headers still say PROPOSED; most acceptance IDs lack fixtures). Owner: documentation-engineer/QA per task. Status: OPEN.
+- ISS-005 (T03 handoff, medium): valid nested repeats like ((a{100}){100}){100} fit in 256 chars; T03 must enforce NFA budget during expansion and return INCONCLUSIVE, with an acceptance test. Status: OPEN (T03).
+- ISS-006 (T08 handoff): diagnostic messages may contain printable < > & '; UI must use textContent only; add XSS rendering test. Status: OPEN (T08).

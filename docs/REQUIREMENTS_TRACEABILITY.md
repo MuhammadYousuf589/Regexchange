@@ -5,8 +5,8 @@ Update implementation/test/evidence paths after each task, never mark done on as
 
 | ID | Priority | Acceptance suite | Tasks | Implementation | Test evidence |
 |---|---|---|---|---|---|
-| FR-001 | P0 | LANG-01 | T02 | Not implemented | Not run |
-| FR-002 | P0 | LANG-02 | T02 | Not implemented | Not run |
+| FR-001 | P0 | LANG-01 | T02 | src/regex_change/language/ | tests/unit/ PASS (docs/evidence/T02.md) |
+| FR-002 | P0 | LANG-02 | T02 | src/regex_change/language/validation.py | tests/unit/test_validation.py PASS (docs/evidence/T02.md) |
 | FR-003 | P0 | AUTO-01 | T03 | Not implemented | Not run |
 | FR-004 | P0 | AUTO-02 | T03 | Not implemented | Not run |
 | FR-005 | P1 | AUTO-03 | T04 | Not implemented | Not run |

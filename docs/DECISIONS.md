@@ -27,3 +27,19 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   comparison UI/report traces witnesses through both sides by invoking it per side.
 - D-015 T01 declares no console entry point (cli.py is T06); FastAPI/uvicorn deps added at T07.
   `serve` (FR-011) is verified at T07; T05 covers API-01 report schema only, HTTP parity at T07.
+## T02 interpretations (developer-proposed, judged spec-consistent by independent review 2026-11-14)
+- D-016 (A1) \A \z \Z \G \b \B => unsupported_syntax (anchor escapes); other unknown escapes => unknown_escape.
+- D-017 (A2) Stacked/lazy/possessive quantifiers => unsupported_syntax; quantifier with no atom => syntax_error.
+- D-018 (A3) Bounds parsed by decimal value; leading zeros accepted (a{007} = a{7}).
+- D-019 (A4) \f \v \a \e rejected (spec lists only \n \r \t \xHH); \s still includes FF(12) and VT(11).
+- D-020 (A5) Class whose set is empty (e.g. [^\x00-\x7F]) is valid and denotes the empty language.
+- D-021 (A6) Unescaped hyphen that cannot be a range separator ([a-], [-a], [a-b-c]) => invalid_range.
+- D-022 (A7) Lengths and spans count Python code points. T07/T08 must convert for JS UTF-16 if needed.
+- D-023 (A8) Limits MAX_PATTERN_LENGTH/MAX_GROUP_DEPTH/MAX_REPEAT_BOUND are defined in
+  language/validation.py; T03 budget module imports them, never redefines.
+- D-024 One syntax diagnostic per pattern (first by position); invalid characters reported together.
+- D-025 validate() hardening for hand-built ASTs: MAX_AST_NODES=1024 (expanded count), MAX_AST_DEPTH=256
+  (all node kinds), exact node types, plain ints (bool rejected), child spans within parent => invalid_ast.
+  parse() output stays well below (<400 nodes, height ~135 at 256 chars).
+- D-026 Diagnostic caps: <=20 per-character diagnostics + 1 summary; pattern_too_long span fixed [256,257);
+  repeat bounds longer than 6 digits are not echoed in messages.
