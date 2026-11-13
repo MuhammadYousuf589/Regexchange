@@ -6,7 +6,7 @@ Statuses NOT_STARTED, IN_PROGRESS, IN_REVIEW, TESTING, BLOCKED, COMPLETED.
 
 | ID | Requirements | Description | Dependency | Owner | Acceptance/Definition of Done | Status | Evidence |
 |---|---|---|---|---|---|---|---|
-| T01 | NFR-004,NFR-007 | Scaffold package, tools and CI | none | developer | Install package; real quality commands runnable; no empty-suite success claim. | NOT_STARTED | Not run |
+| T01 | NFR-004,NFR-007 | Scaffold package, tools and CI | none | developer | Install package; real quality commands runnable; no empty-suite success claim. | COMPLETED | docs/evidence/T01.md (CI NOT_RUN) |
 | T02 | FR-001,FR-002 | Language front end | T01 | developer | LANG-01/02 including spans and unsupported syntax pass. | NOT_STARTED | Not run |
 | T03 | FR-003,FR-004,FR-013 | NFA/DFA and budget enforcement | T02 | developer | AUTO-01/02 and allocation-limit tests pass. | NOT_STARTED | Not run |
 | T04 | FR-005,FR-008 | Minimization and tracing | T03 | developer | AUTO-03/TRACE-01 preserve acceptance. | NOT_STARTED | Not run |

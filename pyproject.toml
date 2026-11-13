@@ -1,0 +1,76 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "regex-change"
+version = "0.1.0"
+description = "Local regex change-review tool for a bounded ASCII full-match dialect."
+readme = "README.md"
+requires-python = ">=3.12"
+# No runtime dependencies: the lexer, parser, automata and comparison algorithms are
+# implemented in this package. FastAPI/uvicorn are added at T07 (D-015).
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Operating System :: OS Independent",
+    "Typing :: Typed",
+]
+# No console entry point yet: cli.py arrives in T06 (D-015).
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "hypothesis>=6",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "build>=1",
+    "coverage>=7",
+    "pip-audit>=2.7",
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+regex_change = ["py.typed"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+# Pre-existing environment scripts are outside T01 ownership.
+extend-exclude = ["scripts"]
+
+[tool.ruff.format]
+# Recent ruff also formats Markdown; project docs are not owned by the code formatter.
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+
+[tool.coverage.run]
+branch = true
+source = ["regex_change"]
+
+[tool.coverage.report]
+show_missing = true

@@ -7,3 +7,6 @@
 - Existing regex comparison tools overlap; no unique invention or market demand established.
 - Performance targets and budget suitability unmeasured.
 Track issue ID, severity, evidence, affected requirements, owner, remedy, status and retest.
+- ISS-002 (medium, NFR-004): CI workflow never executed (no remote; push not permitted). Linux, Windows runner and Python 3.12 unverified; lock frozen on Win/3.15 may not install on 3.12/Linux. Owner: user to authorize CI. Status: OPEN.
+- ISS-003 (low): forbidden-import scanner catches literal module names only; computed dynamic imports need human review each task. Status: ACCEPTED.
+- ISS-004 (low): traceability gaps from preflight (NFR rows lack task/acceptance detail; SRS/spec headers still say PROPOSED; most acceptance IDs lack fixtures). Owner: documentation-engineer/QA per task. Status: OPEN.

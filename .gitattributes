@@ -1,0 +1,9 @@
+# Normalize text to LF in the repository and in every working tree, including Windows
+# checkouts with core.autocrlf=true. scripts/verify.py requires agent frontmatter to start
+# with "---\n", and SHA256SUMS.json hashes the LF bytes (including scripts/setup.cmd and
+# scripts/setup.ps1), so no file is converted to CRLF.
+* text=auto eol=lf
+
+*.whl binary
+*.png binary
+*.ico binary

@@ -10,3 +10,4 @@ build/
 *.egg-info/
 .env
 .claude/settings.local.json
+.hypothesis/

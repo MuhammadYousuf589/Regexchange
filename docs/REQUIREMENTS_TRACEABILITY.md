@@ -22,8 +22,8 @@ Update implementation/test/evidence paths after each task, never mark done on as
 | NFR-001 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-002 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-003 | See SRS | See testing strategy | See plan | Not implemented | Not run |
-| NFR-004 | See SRS | See testing strategy | See plan | Not implemented | Not run |
+| NFR-004 | P1 | CI matrix | T01,T09 | pyproject.toml, .github/workflows/ci.yml | Windows/3.15 local PASS (docs/evidence/T01.md); CI NOT_RUN |
 | NFR-005 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-006 | See SRS | See testing strategy | See plan | Not implemented | Not run |
-| NFR-007 | See SRS | See testing strategy | See plan | Not implemented | Not run |
+| NFR-007 | P1 | verify.py --application | T01,T09 | pyproject.toml, tests/test_smoke.py | Local gates PASS (docs/evidence/T01.md) |
 | NFR-008 | See SRS | See testing strategy | See plan | Not implemented | Not run |
