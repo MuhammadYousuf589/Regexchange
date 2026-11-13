@@ -16,3 +16,4 @@ Track issue ID, severity, evidence, affected requirements, owner, remedy, status
 - ISS-008 (T07 handoff): ComparisonReport.diagnostics is always [] (D-043); T07 must build its own HTTP 422 body from InvalidPatternsError.diagnostics (with sides). Status: OPEN (T07).
 - ISS-009 (T08 handoff): graph labels and witnesses may contain printable < > & " '; render via textContent only (extends ISS-006). Long witnesses (>4096, D-045) cannot be traced directly. Status: OPEN (T08).
 - ISS-010 (docs): LANGUAGE_SPEC "Exhaust reachable product" should note D-041 pruning (skips only pairs that cannot yield an unresolved witness; equivalent in substance). Owner: documentation-engineer. Status: OPEN.
+- ISS-011 (docs, low): API.md does not define the `limits` key set or `graphs` shape when a stage did not run; current behaviour documented in D-044 and tests. Owner: documentation-engineer. Status: OPEN.
