@@ -33,7 +33,7 @@ character in a witness is escaped by JSON (``"\\u0000"``, ``"\\n"``).
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Final, Literal
@@ -49,13 +49,19 @@ __all__ = [
     "Relation",
     "SideMetrics",
     "Status",
+    "TraceStatus",
+    "canonical_dumps",
     "canonical_json",
+    "diagnostic_dict",
+    "invalid_payload",
+    "trace_payload",
 ]
 
 SCHEMA_VERSION: Final = "1.0"
 DIALECT: Final = "ascii-fullmatch-v1"
 
 Status = Literal["COMPLETE", "INCONCLUSIVE"]
+TraceStatus = Literal["COMPLETE", "INCONCLUSIVE"]
 Relation = Literal["equivalent", "expanded", "narrowed", "changed"]
 
 #: JSON-like value used for graph and limit payloads.
@@ -292,3 +298,111 @@ def canonical_json(report: ComparisonReport) -> str:
         ensure_ascii=True,
         allow_nan=False,
     )
+
+
+# --------------------------------------------------------------------------- shared payloads
+#
+# Added for T06 so the CLI and the HTTP layer (T07) emit byte-identical shapes:
+#
+# - INVALID error object: ``{"schema_version": "1.0", "dialect": "ascii-fullmatch-v1",
+#   "status": "INVALID", "diagnostics": [{code, message, side, start, end}, ...]}`` with
+#   zero-based half-open spans and at least one diagnostic.
+# - trace result: ``{"schema_version", "dialect", "status": "COMPLETE"|"INCONCLUSIVE",
+#   "pattern_valid": true, "accepted": bool|null, "states": [int, ...]|null,
+#   "input_length": int, "reason": str|null}``. COMPLETE: ``accepted`` bool, ``states``
+#   has ``input_length + 1`` ints, ``reason`` null. INCONCLUSIVE: ``accepted`` and
+#   ``states`` null, ``reason`` a non-empty ASCII string.
+
+_DIAGNOSTIC_KEYS: Final = ("code", "message", "side", "start", "end")
+
+
+def canonical_dumps(payload: object) -> str:
+    """Canonical JSON text of any payload, with exactly the options of :func:`canonical_json`."""
+    return json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    )
+
+
+def diagnostic_dict(
+    code: str, message: str, side: str | None, start: int, end: int
+) -> dict[str, object]:
+    """A diagnostic record (same keys as ``Diagnostic.to_dict``) for non-pattern problems,
+    for example a rejected trace input (``side="input"``)."""
+    if type(code) is not str or type(message) is not str:
+        raise TypeError("code and message must be str")
+    if side is not None and type(side) is not str:
+        raise TypeError("side must be a str or None")
+    if type(start) is not int or type(end) is not int or not 0 <= start <= end:
+        raise ValueError("span must satisfy 0 <= start <= end")
+    if not (code + message + (side or "")).isascii():
+        raise ValueError("diagnostic text must be ASCII")
+    return {"code": code, "message": message, "side": side, "start": start, "end": end}
+
+
+def invalid_payload(diagnostics: Sequence[Diagnostic | Mapping[str, object]]) -> dict[str, object]:
+    """The INVALID error object for one or more diagnostics (see the comment above)."""
+    items: list[dict[str, object]] = []
+    for item in diagnostics:
+        if isinstance(item, Diagnostic):
+            items.append(item.to_dict())
+        elif isinstance(item, Mapping) and tuple(sorted(item)) == tuple(sorted(_DIAGNOSTIC_KEYS)):
+            items.append({key: item[key] for key in _DIAGNOSTIC_KEYS})
+        else:
+            raise ValueError("each diagnostic needs exactly code, message, side, start, end")
+    if not items:
+        raise ValueError("an INVALID payload needs at least one diagnostic")
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "dialect": DIALECT,
+        "status": "INVALID",
+        "diagnostics": items,
+    }
+
+
+def trace_payload(
+    *,
+    status: TraceStatus,
+    accepted: bool | None,
+    states: Sequence[int] | None,
+    input_length: int,
+    reason: str | None,
+) -> dict[str, object]:
+    """The trace result object (see the comment above); invariants are enforced."""
+    if type(input_length) is not int or input_length < 0:
+        raise ValueError("input_length must be a non-negative int")
+    if status == "COMPLETE":
+        if type(accepted) is not bool or reason is not None or states is None:
+            raise ValueError("COMPLETE trace needs accepted bool, states and no reason")
+        state_list = list(states)
+        if len(state_list) != input_length + 1 or any(type(s) is not int for s in state_list):
+            raise ValueError("COMPLETE trace needs input_length + 1 int states")
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "dialect": DIALECT,
+            "status": "COMPLETE",
+            "pattern_valid": True,
+            "accepted": accepted,
+            "states": state_list,
+            "input_length": input_length,
+            "reason": None,
+        }
+    if status == "INCONCLUSIVE":
+        if accepted is not None or states is not None:
+            raise ValueError("INCONCLUSIVE trace leaves accepted and states null")
+        if type(reason) is not str or not reason or not reason.isascii():
+            raise ValueError("INCONCLUSIVE trace needs a non-empty ASCII reason")
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "dialect": DIALECT,
+            "status": "INCONCLUSIVE",
+            "pattern_valid": True,
+            "accepted": None,
+            "states": None,
+            "input_length": input_length,
+            "reason": reason,
+        }
+    raise ValueError("status must be COMPLETE or INCONCLUSIVE")

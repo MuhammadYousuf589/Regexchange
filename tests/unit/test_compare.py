@@ -22,10 +22,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given, reject, settings
 from hypothesis import strategies as st
 
-from regex_change.analysis.budget import Budget
+from regex_change.analysis.budget import Budget, BudgetExceeded
 from regex_change.analysis.compare import (
     Analysis,
     InvalidPatternsError,
@@ -307,9 +307,21 @@ def _patterns() -> st.SearchStrategy[str]:
     return st.recursive(atoms, extend, max_leaves=5)
 
 
+def _reject_over_budget(old: str, new: str) -> None:
+    """Discard generated pairs that hit a limit (honest INCONCLUSIVE, tested elsewhere)."""
+    try:
+        minimal(old)
+        minimal(new)
+    except BudgetExceeded:
+        reject()
+    if compare_patterns(old, new).status == "INCONCLUSIVE":
+        reject()
+
+
 @settings(max_examples=60, deadline=None)
 @given(_patterns(), _patterns())
 def test_generated_pairs_match_shortlex_oracle(old: str, new: str) -> None:
+    _reject_over_budget(old, new)
     check_against_oracle(old, new, strict=False)
 
 
@@ -570,6 +582,7 @@ def test_pruned_search_matches_unpruned_reference(old: str) -> None:
 @settings(max_examples=80, deadline=None)
 @given(_patterns(), _patterns())
 def test_generated_pruned_search_matches_unpruned_reference(old: str, new: str) -> None:
+    _reject_over_budget(old, new)
     report = compare_patterns(old, new)
     assert report.status == "COMPLETE"
     assert (report.added.witness, report.removed.witness) == reference_witnesses(old, new)

@@ -12,10 +12,10 @@ import re
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given, reject, settings
 from hypothesis import strategies as st
 
-from regex_change.analysis.budget import Budget
+from regex_change.analysis.budget import Budget, BudgetExceeded
 from regex_change.automata import accepts, compile_pattern, nfa_accepts
 from regex_change.language import PatternError
 
@@ -101,6 +101,10 @@ def _patterns() -> st.SearchStrategy[str]:
 @settings(max_examples=250, deadline=None)
 @given(_patterns())
 def test_generated_patterns_match_re_oracle(pattern: str) -> None:
+    try:
+        compile_pattern(pattern, Budget())
+    except BudgetExceeded:
+        reject()  # over-budget patterns are honest INCONCLUSIVE input, tested elsewhere
     check(pattern, ABC_WORDS)
 
 

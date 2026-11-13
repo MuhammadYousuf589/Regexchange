@@ -14,8 +14,8 @@ Update implementation/test/evidence paths after each task, never mark done on as
 | FR-007 | P0 | CMP-02 | T05 | src/regex_change/analysis/compare.py | tests/unit/test_compare.py PASS (docs/evidence/T05.md) |
 | FR-008 | P1 | TRACE-01 | T04 | src/regex_change/automata/trace.py | tests/unit/test_trace.py PASS (docs/evidence/T04.md) |
 | FR-009 | P1 | UI-01 | T08 | Not implemented | Not run |
-| FR-010 | P1 | EXPORT-01 | T06 | Not implemented | Not run |
-| FR-011 | P0 | CLI-01 | T06 | Not implemented | Not run |
+| FR-010 | P1 | EXPORT-01 | T06 | src/regex_change/analysis/cases.py | tests/unit/test_cases.py PASS (docs/evidence/T06.md) |
+| FR-011 | P0 | CLI-01 | T06 (serve: T07) | src/regex_change/cli.py | tests/integration/test_cli.py PASS (docs/evidence/T06.md); serve NOT_RUN |
 | FR-012 | P1 | UI-02 | T08 | Not implemented | Not run |
 | FR-013 | P0 | LIMIT-01 | T03,T07 | analysis/budget.py (core); HTTP part T07 | core PASS (docs/evidence/T03.md); HTTP NOT_RUN |
 | FR-014 | P1 | API-01 | T05,T07 | analysis/report.py (schema); HTTP T07 | schema PASS (docs/evidence/T05.md); HTTP NOT_RUN |

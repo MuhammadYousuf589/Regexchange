@@ -17,7 +17,9 @@ classifiers = [
     "Operating System :: OS Independent",
     "Typing :: Typed",
 ]
-# No console entry point yet: cli.py arrives in T06 (D-015).
+
+[project.scripts]
+regex-change = "regex_change.cli:main"
 
 [project.optional-dependencies]
 dev = [

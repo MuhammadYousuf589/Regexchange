@@ -86,3 +86,26 @@ These pick one reading of ambiguous approved text; none changes approved semanti
 - D-046 analyze_patterns(old, new) -> Analysis(report, old/new SideAnalysis{ast, nfa, dfa, minimized})
   for T06 export / T07; compare_patterns = analyze_patterns(...).report. Graph labels: single code bare,
   one run of >=3 codes "a-c", any other set bracketed ("[ab]").
+## T06 interpretations (developer-proposed 2026-11-14; accepted by independent code review)
+- D-047 CLI: unexpected exceptions (incl. ValueError) and Ctrl-C => exit 4 with a one-line sanitized
+  message (stays within 0-4 contract). Usage errors => 2. Output ASCII; witnesses quoted/escaped,
+  "" shown as `"" (empty string)`; direction null shown as "none (proved)" or "unknown (search incomplete)".
+- D-048 JSON shapes: compare --json = canonical_json(report); invalid => {schema_version, dialect,
+  status:"INVALID", diagnostics[{code,message,side,start,end}]} exit 2. trace --json = {schema_version,
+  dialect, status COMPLETE|INCONCLUSIVE, pattern_valid, accepted|null, states|null (minimized DFA ids),
+  input_length, reason|null}; trace diagnostics sides "pattern"/"input".
+- D-049 --output: no file for invalid input; exclusive create without --force; --force = temp file in same
+  dir + os.replace; directory or empty path refused even with --force; confirmation on stderr.
+- D-050 Bundle: build_bundle(analysis, *, old, new); witnesses first, then <=20 representatives (shortlex
+  length 0..3 over sorted smallest codes of joint_classes), dedupe; witnesses >4096 chars excluded with
+  warning; origin prefix "model:". Loader: 3 MiB cap before parse, UTF-8 without BOM, duplicate keys/NaN
+  rejected, exact keys/types; origin 1..64 printable ASCII; duplicate inputs allowed; invalid pattern in
+  bundle => invalid-pattern error (exit 2). BundleError subclasses Exception (not ValueError).
+- D-051 T06 fix round: check-cases and --output refuse non-regular files and (on Windows) reserved device
+  names incl. \.\ and \?\ prefixes (blocks legitimate long-path names too); writes clean up on any
+  BaseException; stdout buffered per command and a broken pipe keeps the command's exit code; at most
+  20 mismatches listed; export warns (exit 0) when excluded witnesses mean the bundle may not capture the
+  change; non-finite JSON floats rejected as invalid_constant. Shared payload builders in analysis/report.py
+  (canonical_dumps, diagnostic_dict, invalid_payload, trace_payload) for CLI and HTTP parity.
+- D-052 Generated-pattern Hypothesis tests discard examples that legitimately exceed budgets (reject());
+  budget overflow is covered by explicit tests (incl. the found pattern => dfa_states 2000).

@@ -12,7 +12,7 @@ from collections import deque
 from collections.abc import Callable
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given, reject, settings
 from hypothesis import strategies as st
 
 from regex_change.analysis.budget import Budget, BudgetExceeded
@@ -214,7 +214,23 @@ def _patterns() -> st.SearchStrategy[str]:
 @settings(max_examples=150, deadline=None)
 @given(_patterns())
 def test_generated_patterns_minimization_preserves_language(pattern: str) -> None:
+    try:
+        dfa_of(pattern)
+    except BudgetExceeded:
+        reject()  # over-budget patterns are honest INCONCLUSIVE input, tested elsewhere
     check_minimization(pattern, CONTROL_WORDS)
+
+
+#: Found by Hypothesis (2026-11-14): needs more than the 2000-state DFA budget.
+OVER_BUDGET_GENERATED = "a((ab*[^b]{0,2}){2}|()a(.{2}.{1,}|[^b]|a)+){2}"
+
+
+def test_generated_over_budget_pattern_raises_dfa_budget() -> None:
+    # Constant clock: the deadline never trips, so the DFA state budget is what stops it.
+    with pytest.raises(BudgetExceeded) as info:
+        compile_pattern(OVER_BUDGET_GENERATED, Budget(clock=lambda: 0.0))
+    assert info.value.kind == "dfa_states"
+    assert info.value.limit == 2000
 
 
 @settings(max_examples=150, deadline=None)
@@ -226,9 +242,14 @@ def test_generated_patterns_minimization_preserves_language(pattern: str) -> Non
 )
 def test_equal_language_rewrites_minimize_identically(pattern: str, template: str) -> None:
     rewritten = template.format(pattern, pattern)
-    if template == "({})?|({})" and run(dfa_of(pattern), "") is False:
-        rewritten = f"({pattern})"  # p?|p adds "" only when p rejects it
-    assert minimal(rewritten) == minimal(pattern)
+    try:
+        if template == "({})?|({})" and run(dfa_of(pattern), "") is False:
+            rewritten = f"({pattern})"  # p?|p adds "" only when p rejects it
+        expected = minimal(pattern)
+        actual = minimal(rewritten)
+    except BudgetExceeded:
+        reject()  # over-budget patterns are honest INCONCLUSIVE input, tested elsewhere
+    assert actual == expected
 
 
 # ---------------------------------------------------------------- canonical identity

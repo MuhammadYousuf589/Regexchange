@@ -16,7 +16,11 @@ from regex_change.analysis.report import (
     Direction,
     Metrics,
     SideMetrics,
+    canonical_dumps,
     canonical_json,
+    diagnostic_dict,
+    invalid_payload,
+    trace_payload,
 )
 from regex_change.language import Code, Diagnostic
 
@@ -267,3 +271,138 @@ def test_direction_invariants() -> None:
         Direction(1, None)  # type: ignore[arg-type]
     with pytest.raises(TypeError):
         Direction(True, b"a")  # type: ignore[arg-type]
+
+
+# --------------------------------------------------------------------------- shared payloads (T06)
+
+
+def test_canonical_dumps_matches_canonical_json() -> None:
+    report = compare_patterns("a", "a|" + BS + "x00")
+    assert canonical_dumps(report.to_dict()) == canonical_json(report)
+    assert canonical_dumps({"b": 1, "a": [NUL]}) == '{"a":["' + BS + 'u0000"],"b":1}'
+    with pytest.raises(ValueError, match="JSON compliant"):
+        canonical_dumps({"x": float("nan")})
+
+
+def test_invalid_payload_shape() -> None:
+    diagnostic = Diagnostic(Code.SYNTAX_ERROR, "unmatched", 0, 1, "old")
+    extra = diagnostic_dict("non_ascii_input", "bad input", "input", 2, 3)
+    payload = invalid_payload([diagnostic, extra])
+    assert payload == {
+        "schema_version": SCHEMA_VERSION,
+        "dialect": DIALECT,
+        "status": "INVALID",
+        "diagnostics": [
+            {"code": "syntax_error", "message": "unmatched", "side": "old", "start": 0, "end": 1},
+            {
+                "code": "non_ascii_input",
+                "message": "bad input",
+                "side": "input",
+                "start": 2,
+                "end": 3,
+            },
+        ],
+    }
+    assert json.loads(canonical_dumps(payload)) == payload
+
+
+def test_invalid_payload_rejects_bad_items() -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        invalid_payload([])
+    with pytest.raises(ValueError, match="exactly"):
+        invalid_payload([{"code": "x", "message": "m", "side": None, "start": 0}])
+    with pytest.raises(ValueError, match="exactly"):
+        invalid_payload(["syntax_error"])  # type: ignore[list-item]
+
+
+def test_diagnostic_dict_validation() -> None:
+    assert diagnostic_dict("c", "m", None, 0, 0)["side"] is None
+    with pytest.raises(TypeError):
+        diagnostic_dict(1, "m", None, 0, 0)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        diagnostic_dict("c", "m", 1, 0, 0)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="span"):
+        diagnostic_dict("c", "m", None, 2, 1)
+    with pytest.raises(ValueError, match="span"):
+        diagnostic_dict("c", "m", None, True, 1)
+    with pytest.raises(ValueError, match="ASCII"):
+        diagnostic_dict("c", "m" + chr(233), None, 0, 1)
+
+
+TRACE_KEYS = {
+    "schema_version",
+    "dialect",
+    "status",
+    "pattern_valid",
+    "accepted",
+    "states",
+    "input_length",
+    "reason",
+}
+
+
+def test_trace_payload_complete_and_inconclusive() -> None:
+    done = trace_payload(
+        status="COMPLETE", accepted=False, states=(0, 1), input_length=1, reason=None
+    )
+    assert set(done) == TRACE_KEYS
+    assert done["states"] == [0, 1]
+    assert done["pattern_valid"] is True
+    assert done["reason"] is None
+    cut = trace_payload(
+        status="INCONCLUSIVE", accepted=None, states=None, input_length=4, reason="limit"
+    )
+    assert set(cut) == TRACE_KEYS
+    assert (cut["accepted"], cut["states"], cut["reason"]) == (None, None, "limit")
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"status": "COMPLETE", "accepted": None, "states": [0], "input_length": 0, "reason": None},
+        {"status": "COMPLETE", "accepted": 1, "states": [0], "input_length": 0, "reason": None},
+        {"status": "COMPLETE", "accepted": True, "states": None, "input_length": 0, "reason": None},
+        {"status": "COMPLETE", "accepted": True, "states": [0], "input_length": 0, "reason": "r"},
+        {"status": "COMPLETE", "accepted": True, "states": [0], "input_length": 1, "reason": None},
+        {
+            "status": "COMPLETE",
+            "accepted": True,
+            "states": [True],
+            "input_length": 0,
+            "reason": None,
+        },
+        {
+            "status": "INCONCLUSIVE",
+            "accepted": True,
+            "states": None,
+            "input_length": 0,
+            "reason": "r",
+        },
+        {
+            "status": "INCONCLUSIVE",
+            "accepted": None,
+            "states": [0],
+            "input_length": 0,
+            "reason": "r",
+        },
+        {
+            "status": "INCONCLUSIVE",
+            "accepted": None,
+            "states": None,
+            "input_length": 0,
+            "reason": "",
+        },
+        {
+            "status": "INCONCLUSIVE",
+            "accepted": None,
+            "states": None,
+            "input_length": 0,
+            "reason": None,
+        },
+        {"status": "INVALID", "accepted": None, "states": None, "input_length": 0, "reason": "r"},
+        {"status": "COMPLETE", "accepted": True, "states": [0], "input_length": -1, "reason": None},
+    ],
+)
+def test_trace_payload_invariants(kwargs: dict[str, object]) -> None:
+    with pytest.raises(ValueError, match="trace|status|input_length"):
+        trace_payload(**kwargs)  # type: ignore[arg-type]
