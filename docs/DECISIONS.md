@@ -207,3 +207,8 @@ These pick one reading of ambiguous approved text; none changes approved semanti
 - D-085 (T08c) Honest handling of missing data: INCONCLUSIVE keeps the tab enabled with "Not built" per missing
   stage; omitted stages show "Omitted: <reason>" with the table toggle disabled, because the server sends
   empty states/edges for them. A table fallback would need an API/engine change and user approval (ISS-019).
+- D-086 (T08d) The input underline uses the --edge token (3:1 non-text contrast) instead of the decorative
+  --rule token (about 1.4:1); forced-colors rules keep state readable without fill colour (selected tab
+  underlined, spinner on system colours). tokens.css unchanged because no token failed. The contrast test
+  models the CSS in Python and does not measure every pixel. The text-spacing test uses bypass_csp only in its
+  own browser context; the production CSP is unchanged.

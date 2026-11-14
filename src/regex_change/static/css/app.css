@@ -55,7 +55,7 @@ noscript p { padding: 16px; border: 2px solid var(--danger); margin: 16px 0; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; display: inline-block; }
 .count { font-size: 0.75rem; color: var(--g2); font-variant-numeric: tabular-nums; }
 .count.near { color: var(--removed); font-weight: 700; }
-.sheet input { width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--rule); background: transparent; color: var(--ink); font: 1.0625rem var(--mono); letter-spacing: 0.01em; }
+.sheet input { width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--edge); background: transparent; color: var(--ink); font: 1.0625rem var(--mono); letter-spacing: 0.01em; }
 .sheet input::placeholder { color: var(--g2); }
 .diag { margin: 8px 0 4px; }
 .echo { font: 0.9375rem var(--mono); color: var(--g1); overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -282,4 +282,10 @@ dialog::backdrop { background: rgba(10, 10, 10, 0.55); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+/* Forced colors (Windows High Contrast): fills are replaced by the user's palette, so state
+   must stay readable from words, border style and underline, never from fill alone. */
+@media (forced-colors: active) {
+  .tab[aria-selected="true"] { text-decoration: underline; text-underline-offset: 4px; }
+  .spin { border-color: GrayText; border-top-color: Highlight; }
 }

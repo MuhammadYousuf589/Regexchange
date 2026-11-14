@@ -5,7 +5,8 @@ Differences and Metrics tabs, report/cases downloads, dialect sheet, error state
 verified locally (docs/evidence/T08a.md). The Trace tab (T08b: POST /api/trace from the UI) is IMPLEMENTED
 and verified locally (docs/evidence/T08b.md). The Automata tab (T08c: NFA/DFA/minimized SVG graphs and a
 transition table) is IMPLEMENTED and verified locally (docs/evidence/T08c.md). The accessibility/responsive
-remainder (T08d) is NOT implemented. Linux/CI runs are NOT_RUN.
+polish (T08d: CSS and markup only, no API change) is verified locally in Chrome on Windows
+(docs/evidence/T08d.md). Linux/CI runs are NOT_RUN.
 CLI:
 regex-change compare --old PATTERN --new PATTERN [--json] [--output FILE] [--force]
 regex-change trace --pattern PATTERN --input TEXT [--json]

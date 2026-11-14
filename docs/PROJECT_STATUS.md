@@ -14,9 +14,15 @@ trace journey 15/15 checks (Windows, Chrome 157 only). Trace state ids refer to 
 3391 passed, 0 failed, 3 skipped (POSIX only), exit 0; ruff, format, mypy, pip check, verify, git diff --check
 all exit 0; real Chrome 157 screenshots (light/dark/320 px). Trace state links to the minimized graph (D-078).
 Limits: Windows+Chrome only; omitted stages have no table fallback (ISS-019, needs user approval for an
-API/engine change); dense graphs can overlap edge labels; no contrast audit of graph colours.
-Open: T08d accessibility and responsive polish (next), T08e remaining browser journey/safety
-tests. AUDIT-9: one wall-clock test (tests/qa/test_t04_acceptance.py, 2000-state DFA under 1 s) flaked once
+API/engine change); dense graphs can overlap edge labels; contrast of graph colours was audited later in T08d (see below).
+2026-11-15: T08d (accessibility/responsive polish) COMPLETED for measured items: evidence docs/evidence/T08d.md.
+Full suite (includes browser): 3454 passed, 0 failed, 3 skipped (POSIX only), exit 0; ruff, format, mypy,
+pip check, verify, git diff --check all exit 0. Production changes: input underline uses --edge, forced-colors
+rules added, index.html id typo fixed. Measured in Chrome 157/Windows: 49 contrast pairs pass, no horizontal
+scroll at 320 px, targets >= 24 px, keyboard walk, reduced motion, forced-colors emulation, text spacing.
+Not measured: screen reader, axe/Lighthouse, other browsers, real High Contrast/zoom/touch, print stylesheet
+(none exists), dialog focus-ring contrast. No independent reviewer pass on the T08d tests (MAIN only).
+Open: T08e remaining browser journey/safety tests (next), then T09. AUDIT-9: one wall-clock test (tests/qa/test_t04_acceptance.py, 2000-state DFA under 1 s) flaked once
 under load; fix in T09.
 Not verified: Linux/other Python and non-Chrome browsers (T09 CI), screen reader and axe runs, clean wheel
 install of the UI. The console launcher regex-change.exe ran on this machine (ISS-012 not reproduced); open
