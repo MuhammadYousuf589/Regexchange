@@ -114,3 +114,33 @@ def test_node_ui_logic_tests_pass(tmp_path: Path) -> None:
     assert int(failed.group(1)) == 0
     assert int(skipped.group(1)) == 0, "a UI logic test was skipped"
     assert int(passed.group(1)) >= 40
+
+
+def test_ui_graph_limits_and_label_rules_match_the_server() -> None:
+    """The Automata tab mirrors the server's diagram limits and escaped-space label rule."""
+    from regex_change.analysis.graphs import (
+        DIAGRAM_EDGE_LIMIT,
+        DIAGRAM_STATE_LIMIT,
+        EPSILON_LABEL,
+        describe_codes,
+        render_code,
+    )
+
+    text = (ROOT / "src" / "regex_change" / "static" / "js" / "graph-logic.js").read_text(
+        encoding="utf-8"
+    )
+
+    def constant(name: str) -> str:
+        match = re.search(rf"export const {name} = ([^;]+);", text)
+        assert match, name
+        return match.group(1).strip().strip("'")
+
+    assert int(constant("STATE_LIMIT")) == DIAGRAM_STATE_LIMIT
+    assert int(constant("EDGE_LIMIT")) == DIAGRAM_EDGE_LIMIT
+    assert constant("EPSILON") == EPSILON_LABEL
+    # the merge delimiter " | " is unambiguous only if no server label contains a raw space
+    assert constant("LABEL_JOIN") == " | "
+    assert render_code(32) == "\\x20"
+    labels = [describe_codes(frozenset(range(128))), describe_codes(frozenset({32, 124}))]
+    labels += [describe_codes(frozenset({c})) for c in range(128)]
+    assert all(" " not in label for label in labels)

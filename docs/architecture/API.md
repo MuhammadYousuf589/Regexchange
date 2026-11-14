@@ -3,8 +3,9 @@ Status: the CLI (T06) and the loopback HTTP API (T07) are IMPLEMENTED and verifi
 (docs/evidence/T06.md, docs/evidence/T07.md). The browser UI foundation (T08a: compare flow, verdict band,
 Differences and Metrics tabs, report/cases downloads, dialect sheet, error states) is IMPLEMENTED and
 verified locally (docs/evidence/T08a.md). The Trace tab (T08b: POST /api/trace from the UI) is IMPLEMENTED
-and verified locally (docs/evidence/T08b.md). The Automata graphs and transition table (T08c) and the
-accessibility/responsive remainder (T08d) are NOT implemented. Linux/CI runs are NOT_RUN.
+and verified locally (docs/evidence/T08b.md). The Automata tab (T08c: NFA/DFA/minimized SVG graphs and a
+transition table) is IMPLEMENTED and verified locally (docs/evidence/T08c.md). The accessibility/responsive
+remainder (T08d) is NOT implemented. Linux/CI runs are NOT_RUN.
 CLI:
 regex-change compare --old PATTERN --new PATTERN [--json] [--output FILE] [--force]
 regex-change trace --pattern PATTERN --input TEXT [--json]
@@ -94,7 +95,14 @@ ever sent. OpenAPI/docs pages are disabled; access log and proxy headers are off
   new-side diagnostic is shown as an error.
 - State id mapping (D-078): the trace endpoint traces the MINIMIZED DFA. State ids in a trace response
   therefore match `graphs.<side>.minimized` in the compare report, NOT `graphs.<side>.dfa`. The Automata tab
-  (T08c) must link trace state ids to the minimized graph.
+  (T08c) links them: "Show in Automata" on a trace row opens the Minimized stage of that side and marks the
+  state (never on the plain DFA).
+- Automata tab (T08c) reads only `graphs.<side>.nfa|dfa|minimized` from the compare report; no new endpoint.
+  The UI mirrors the diagram limits (150 states, 1000 edges); a larger graph gives an "invalid" message.
+  A missing stage (INCONCLUSIVE) shows "Not built"; an omitted stage shows "Omitted: <reason>". The server
+  sends empty states and edges for an omitted stage, so the UI has no transition-table fallback for it
+  (ISS-019; filling it would need an API or engine change). Parallel edges are merged in the drawing with an
+  " | " joiner; the transition table lists labels (at most 20 per arrow).
 - Witness display states derived from the report (see D-071): proved witness, proved none (direction
   complete with null witness), Unknown (direction incomplete with null witness), and a proved witness
   shown inside an INCONCLUSIVE result. The report layer rejects an incomplete direction that carries a

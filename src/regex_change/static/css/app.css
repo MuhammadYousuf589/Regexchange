@@ -200,6 +200,41 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tloading { display: flex; align-items: center; gap: 12px; }
 .tmsgbox { display: flex; gap: 8px; align-items: flex-start; max-width: 64ch; padding: 10px 14px; border: 2px solid var(--danger); border-radius: 8px; color: var(--danger); font-weight: 500; }
 
+.tlink { min-height: 32px; min-width: 44px; padding: 0 10px; margin-left: 8px; font-size: 0.8125rem; }
+
+/* ===== Automata ===== */
+.acontrols { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-top: 16px; }
+.agroup { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--edge); border-radius: 8px; padding: 2px; gap: 2px; background: var(--surface); }
+.seg { border-color: transparent; border-radius: 6px; padding: 0 14px; }
+.seg[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+.seg[aria-pressed="true"]:hover { background: var(--g1); }
+.acontrols > .seg { border: 1px solid var(--edge); }
+.abody { margin-top: 20px; min-width: 0; }
+.ahead { font-size: 1.25rem; letter-spacing: -0.01em; }
+.ahead:focus { outline: none; }
+.asummary { margin-top: 8px; max-width: 72ch; overflow-wrap: anywhere; }
+.alegend { margin-top: 8px; max-width: 72ch; font-size: 0.8125rem; color: var(--g1); }
+.amsg { margin-top: 12px; max-width: 72ch; padding: 10px 14px; border: 2px dashed var(--ink); border-radius: 8px; background: repeating-linear-gradient(135deg, transparent 0 9px, var(--hatch) 9px 10px); overflow-wrap: anywhere; }
+.ascroll { margin-top: 12px; max-width: 100%; max-height: 520px; overflow: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+.gcanvas { --c: var(--old); border-top: 3px solid var(--c); }
+.gcanvas.new { --c: var(--new); }
+.gsvg { display: block; max-width: none; color: var(--ink); }
+.gedge { fill: none; stroke: var(--c); stroke-width: 1.6; }
+.garrow { fill: var(--c); stroke: var(--c); stroke-width: 1; stroke-linejoin: round; }
+.glabel { font: 12px var(--mono); fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.gring { fill: var(--surface); stroke: var(--c); stroke-width: 2; }
+.gacc { fill: none; stroke: var(--c); stroke-width: 2; }
+.gnum { font: 13px var(--mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.gtag { font: italic 11px var(--sans); fill: var(--g1); text-anchor: middle; }
+.gnode { stroke-linejoin: round; }
+.gdead { opacity: 0.8; }
+.gdead .gring { stroke-dasharray: 4 3; }
+.ghalo { fill: none; stroke: var(--ink); stroke-width: 3; stroke-dasharray: 2 3; }
+.atable th[scope="row"] { font-weight: 400; white-space: nowrap; }
+.atable tr.ahl th, .atable tr.ahl td { background: var(--hover); font-weight: 600; box-shadow: inset 3px 0 0 var(--ink); }
+.aeps { font-style: italic; font-weight: 600; }
+.amove { display: inline-block; margin: 0 8px 4px 0; padding: 0 6px; border: 1px solid var(--rule); border-radius: 6px; white-space: nowrap; }
+
 /* ===== Export bar ===== */
 .exportbar { margin-top: 8px; padding: 16px 0 48px; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .exportbar .why { flex: 1 1 280px; font-size: 0.8125rem; color: var(--g1); }
@@ -237,7 +272,7 @@ dialog::backdrop { background: rgba(10, 10, 10, 0.55); }
   .bandgrid { grid-template-columns: 1fr; gap: 12px; }
   .word { font-size: 1.5rem; }
   .tgrid { grid-template-columns: 1fr; gap: 16px; }
-  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--edge); border-radius: 8px; padding: 2px; background: var(--surface); }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border: 1px solid var(--edge); border-radius: 8px; padding: 2px; background: var(--surface); }
   .tab { border-bottom: 0; margin: 0; padding: 0 2px; font-size: 0.875rem; border-radius: 6px; }
   .tab[aria-selected="true"] { background: var(--ink); color: var(--paper); }
   .tab[aria-disabled="true"] { border-bottom: 0; }

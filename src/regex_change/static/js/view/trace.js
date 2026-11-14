@@ -45,7 +45,7 @@ const VERDICT_WORD = { accepted: 'Accepted', rejected: 'Rejected', inconclusive:
 const SUMMARY_CLASS = { same: 'tsum tsame', removed: 'tsum tremoved', added: 'tsum tadded', unknown: 'tsum tunknown' };
 const SUMMARY_GLYPH = { same: '=', removed: '−', added: '+', unknown: '?' };
 const ROW_CLASS = { start: 'tstart', final: 'tfinal', dead: 'tdead' };
-const HELP = 'State numbers are the DFA state numbers of each pattern after minimizing; they only mean something within one side. Step 0 is the start state, and each later step is the state after one more character. A dead state can never lead to a match.';
+const HELP = 'State numbers are the DFA state numbers of each pattern after minimizing; they only mean something within one side. Step 0 is the start state, and each later step is the state after one more character. A dead state can never lead to a match. Show in Automata opens that state in the Minimized DFA graph.';
 
 export function initTrace(deps) {
   const area = $('trace-in');
@@ -137,17 +137,25 @@ export function initTrace(deps) {
 
   // ---------------------------------------------------------------- result drawing
 
-  function stripRows(rows, accepting, shown) {
+  function stripRows(rows, accepting, shown, side) {
     const nodes = [];
     const { head, tail, hidden } = shown;
-    const draw = (row) => nodes.push(rowNode(row, accepting));
+    const draw = (row) => nodes.push(rowNode(row, accepting, side));
     rows.slice(0, head).forEach(draw);
     if (hidden > 0) nodes.push(h('tr', { class: 'tgap' }, h('td', { colspan: '3', text: '… ' + hidden + ' steps hidden; use Show all to see them …' })));
     if (tail > 0) draw(rows[rows.length - 1]);
     return nodes;
   }
 
-  function rowNode(row, accepting) {
+  // State ids are minimized-DFA ids (D-078): the link opens that stage, never the plain DFA.
+  function showLink(row, side) {
+    const link = button('Show in Automata', () => deps.showInAutomata(side, row.state));
+    link.classList.add('tlink');
+    link.setAttribute('aria-label', 'Show state ' + row.state + ' in Automata (' + side + ' side, step ' + row.step + ', minimized DFA)');
+    return link;
+  }
+
+  function rowNode(row, accepting, side) {
     const classes = [];
     for (const key of ['start', 'final', 'dead']) if (row[key]) classes.push(ROW_CLASS[key]);
     const tags = [];
@@ -167,7 +175,7 @@ export function initTrace(deps) {
       { class: classes.join(' ') },
       h('td', { class: 'num', text: String(row.step) }),
       consumed,
-      h('td', {}, h('span', { class: 'sid', text: String(row.state) }), ...tags.flatMap((tag) => [' ', tag])),
+      h('td', {}, h('span', { class: 'sid', text: String(row.state) }), ...tags.flatMap((tag) => [' ', tag]), ' ', showLink(row, side)),
     );
   }
 
@@ -179,7 +187,7 @@ export function initTrace(deps) {
     const regionLabel = 'State strip, ' + side + ' side, ' + total + ' rows';
     const body = h('tbody', {});
     let expanded = view.expanded[side];
-    const draw = () => body.replaceChildren(...stripRows(rows, trace.accepted, windowRows(total, expanded)));
+    const draw = () => body.replaceChildren(...stripRows(rows, trace.accepted, windowRows(total, expanded), side));
     const table = h(
       'table',
       { class: 'tstrip' },

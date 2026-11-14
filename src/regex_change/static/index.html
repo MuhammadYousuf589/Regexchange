@@ -65,6 +65,7 @@
   <div class="tabs" id="tabs" role="tablist" aria-label="Evidence">
     <button type="button" class="tab" role="tab" id="tab-diff" aria-controls="panel-diff" aria-selected="true" tabindex="0">Differences</button>
     <button type="button" class="tab" role="tab" id="tab-trace" aria-controls="panel-trace" aria-selected="false" aria-disabled="true" tabindex="-1">Trace</button>
+    <button type="button" class="tab" role="tab" id="tab-automata" aria-controls="panel-automata" aria-selected="false" aria-disabled="true" tabindex="-1">Automata</button>
     <button type="button" class="tab" role="tab" id="tab-metrics" aria-controls="panel-metrics" aria-selected="false" tabindex="-1">Metrics</button>
   </div>
   <div class="panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff" tabindex="0"></div>
@@ -84,7 +85,8 @@
     <p class="sr" id="trace-live" role="status" aria-live="polite"></p>
     <div id="trace-out"></div>
   </div>
-  <div class="panel" id="panel-metrics" role="tabpanel" aria-labelledby="tab-metrics" tabindex="0" hidden></div>
+  <div class="panel" id="panel-automata" role="tabpanel" aria-labelledby="tab-automata" tabindex="0" hidden></div>
+  <div class="panel" id="panel-metrics"role="tabpanel" aria-labelledby="tab-metrics" tabindex="0" hidden></div>
 
   <div class="exportbar" id="exportbar">
     <button type="button" class="btn" id="btn-report" aria-describedby="export-why">Download report JSON</button>

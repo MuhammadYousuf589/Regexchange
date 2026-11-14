@@ -17,6 +17,7 @@ import { renderDiff } from './view/diff.js';
 import { SIDES, clearDiagnostics, focusSpan, renderCounters, setPatternLimit, showDiagnostics, values } from './view/fields.js';
 import { renderMetrics } from './view/metrics.js';
 import { initMenu } from './view/menu.js';
+import { initAutomata } from './view/automata.js';
 import { initTabs } from './view/tabs.js';
 import { toast } from './view/toast.js';
 import { initTrace } from './view/trace.js';
@@ -36,6 +37,7 @@ const store = createStore({
 });
 let ticket = 0;
 let trace = null; // the Trace tab controller, created in init()
+let automata = null; // the Automata tab controller, created in init()
 
 // ---------------------------------------------------------------- rendering
 
@@ -53,6 +55,7 @@ function renderVerdict(state) {
   renderDiff(state, copyText, (value) => trace.traceWitness(value));
   renderMetrics(state);
   trace.onVerdict(state);
+  automata.onVerdict(state);
   verdictRebuilt = true;
 }
 
@@ -68,7 +71,7 @@ function updateStale(state) {
   if (!shouldApplyStale(lastStale, stale, verdictRebuilt)) return;
   lastStale = stale;
   verdictRebuilt = false;
-  for (const id of ['band', 'panel-diff', 'panel-metrics']) $(id).classList.toggle('stale', stale);
+  for (const id of ['band', 'panel-diff', 'panel-automata', 'panel-metrics']) $(id).classList.toggle('stale', stale);
   for (const note of document.querySelectorAll('.stale-note')) setHidden(note, !stale);
   // Wording that differs between a current and a previous result (pill, "None, proved").
   for (const part of document.querySelectorAll('[data-when]')) setHidden(part, isPartHidden(part.getAttribute('data-when'), stale));
@@ -248,8 +251,9 @@ async function loadDialect() {
 
 function init() {
   initTheme();
-  const tabs = initTabs(() => trace.blocked());
-  trace = initTrace({ state: () => store.state, values, toast, tabs, setBusy: (busy) => store.set({ busy }) });
+  const tabs = initTabs((id) => (id === 'tab-automata' ? automata.blocked() : trace.blocked()));
+  automata = initAutomata({ toast, tabs });
+  trace = initTrace({ state: () => store.state, values, toast, tabs, setBusy: (busy) => store.set({ busy }), showInAutomata: (side, id) => automata.show(side, id) });
   initMenu(loadExample);
   $('swap-ico').append(icon('swap'));
   $('btn-help').append(icon('keys'));

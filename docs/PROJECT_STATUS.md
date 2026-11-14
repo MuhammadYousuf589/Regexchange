@@ -10,8 +10,12 @@ Browser suite 71 tests (Chrome 157, Playwright 1.65.2) and 27 node UI-logic test
 2026-11-15: T08b (Trace tab) COMPLETED: evidence docs/evidence/T08b.md. Full suite (includes browser):
 3362 passed, 0 failed, 3 skipped, exit 0; ruff, format, mypy, pip check, verify all exit 0; real-Chrome
 trace journey 15/15 checks (Windows, Chrome 157 only). Trace state ids refer to the minimized DFA (D-078).
-Open: T08c Automata graphs + transition table (FR-009 NOT done; next task, must link trace states to
-graphs.<side>.minimized), T08d accessibility and responsive polish, T08e remaining browser journey/safety
+2026-11-15: T08c (Automata tab) COMPLETED: evidence docs/evidence/T08c.md. Full suite (includes browser):
+3391 passed, 0 failed, 3 skipped (POSIX only), exit 0; ruff, format, mypy, pip check, verify, git diff --check
+all exit 0; real Chrome 157 screenshots (light/dark/320 px). Trace state links to the minimized graph (D-078).
+Limits: Windows+Chrome only; omitted stages have no table fallback (ISS-019, needs user approval for an
+API/engine change); dense graphs can overlap edge labels; no contrast audit of graph colours.
+Open: T08d accessibility and responsive polish (next), T08e remaining browser journey/safety
 tests. AUDIT-9: one wall-clock test (tests/qa/test_t04_acceptance.py, 2000-state DFA under 1 s) flaked once
 under load; fix in T09.
 Not verified: Linux/other Python and non-Chrome browsers (T09 CI), screen reader and axe runs, clean wheel

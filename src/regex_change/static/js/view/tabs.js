@@ -1,5 +1,4 @@
-// Evidence tabs with a roving tabindex (Differences, Trace and Metrics; Automata is added when it
-// is built). A tab can be disabled (aria-disabled): arrow keys skip it and activating it only
+// Evidence tabs with a roving tabindex (Differences, Trace, Automata and Metrics). A tab can be disabled (aria-disabled): arrow keys skip it and activating it only
 // calls onBlocked, so it never opens an empty panel.
 import { $, isDisabled, setDisabled } from '../dom.js';
 

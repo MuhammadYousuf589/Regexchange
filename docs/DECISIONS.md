@@ -196,3 +196,14 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   MAX_STATE_ID (1000000) are rejected by the UI guard; the busy flag is cleared in try/finally.
 - D-081 (T08b) AUDIT-9: the wall-clock test tests/qa/test_t04_acceptance.py (2000-state DFA under 1 s) flaked
   once under load; not changed in T08b; to be made robust in T09.
+- D-082 (T08c) Automata tab renders from the existing compare report only (no new endpoint). SVG is built with
+  createElementNS and textContent only; a real transition table is the accessible alternative (default below
+  720 px). Default view Minimized DFA, Old side. Layout is simple BFS layers; parallel edges are merged with
+  an " | " joiner; labels are escaped and capped (200 graph, 300 tooltip, 20 per arrow in the table).
+- D-083 (T08c) The UI mirrors the diagram limits (150 states, 1000 edges), pinned by
+  test_ui_graph_limits_and_label_rules_match_the_server; over the limit the UI shows an "invalid" message.
+- D-084 (T08c) D-078 implemented: "Show in Automata" on a trace row opens the Minimized stage of that side and
+  marks the state, never on the plain DFA (test with (a|b)c: 5 DFA vs 4 minimized states).
+- D-085 (T08c) Honest handling of missing data: INCONCLUSIVE keeps the tab enabled with "Not built" per missing
+  stage; omitted stages show "Omitted: <reason>" with the table toggle disabled, because the server sends
+  empty states/edges for them. A table fallback would need an API/engine change and user approval (ISS-019).

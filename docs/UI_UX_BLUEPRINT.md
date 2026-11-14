@@ -195,7 +195,7 @@ The blueprint above is unchanged design text; this table records what exists. So
 |---|---|
 | T08a tokens, shell, theme, pattern fields, Compare flow, verdict band, error states | Implemented and verified locally (Chrome, Windows) |
 | T08b witness rows, copy, Trace tab and state strip, export downloads | Implemented and verified locally (Chrome, Windows): witness rows, copy and downloads (T08a); Trace tab with Trace this, per-side step table and summary (T08b, docs/evidence/T08b.md). A separate state strip is not claimed |
-| T08c Automata tab, graphs, table fallback, omitted-graph handling | PLANNED (not built) |
+| T08c Automata tab, graphs, table fallback, omitted-graph handling | Implemented and verified locally (Chrome, Windows, docs/evidence/T08c.md): graphs, transition table, "Not built"/"Omitted: reason" states. Omitted stages have no table fallback (ISS-019); the blueprint journey line "show the reason and the transition table" is therefore only partly met |
 | T08d accessibility and responsive pass, reduced motion, shortcut polish | PLANNED; basic labels, focus and Ctrl/Cmd+Enter and Alt+S exist, not audited |
 | T08e browser journey and static safety tests | In progress: tests/browser and tests/ui cover the T08a and T08b (Trace) screens |
 | Section 11 criteria (axe-style check, 320/768/1280, contrast, reduced motion, journeys 1-6) | NOT_RUN / not met yet |
