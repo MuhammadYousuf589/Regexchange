@@ -19,6 +19,7 @@ import { renderMetrics } from './view/metrics.js';
 import { initMenu } from './view/menu.js';
 import { initTabs } from './view/tabs.js';
 import { toast } from './view/toast.js';
+import { initTrace } from './view/trace.js';
 
 const REPORT_FILE = 'regex-change-report.json';
 const CASES_FILE = 'regex-change-cases.json';
@@ -34,6 +35,7 @@ const store = createStore({
   dialect: null,
 });
 let ticket = 0;
+let trace = null; // the Trace tab controller, created in init()
 
 // ---------------------------------------------------------------- rendering
 
@@ -48,8 +50,9 @@ let lastStale = false;
 
 function renderVerdict(state) {
   renderBand(state, actions);
-  renderDiff(state, copyText);
+  renderDiff(state, copyText, (value) => trace.traceWitness(value));
   renderMetrics(state);
+  trace.onVerdict(state);
   verdictRebuilt = true;
 }
 
@@ -95,6 +98,7 @@ function renderChrome(state) {
   renderCounters();
   updateStale(state);
   setDisabled($('btn-compare'), state.busy);
+  trace.onChrome(state);
 }
 
 // ---------------------------------------------------------------- compare flow
@@ -236,6 +240,7 @@ async function loadDialect() {
     $('badge-text').textContent = shortText(dialect.dialect);
     $('btn-dialect').setAttribute('aria-label', 'Dialect and limits: ' + shortText(dialect.dialect));
     setPatternLimit(dialect.limits.pattern_length);
+    trace.setLimit(dialect.limits.trace_length);
   }
 }
 
@@ -243,7 +248,8 @@ async function loadDialect() {
 
 function init() {
   initTheme();
-  initTabs();
+  const tabs = initTabs(() => trace.blocked());
+  trace = initTrace({ state: () => store.state, values, toast, tabs, setBusy: (busy) => store.set({ busy }) });
   initMenu(loadExample);
   $('swap-ico').append(icon('swap'));
   $('btn-help').append(icon('keys'));

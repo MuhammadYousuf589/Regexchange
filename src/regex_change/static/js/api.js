@@ -3,6 +3,7 @@
 // server text as anything but (length-capped) plain strings. Import-safe: no DOM access.
 import { escapeControls } from './format.js';
 import { capText } from './logic.js';
+import { validateTrace } from './trace-logic.js';
 
 const TIMEOUT_MS = 20000;
 const RELATIONS = new Set(['equivalent', 'expanded', 'narrowed', 'changed']);
@@ -22,6 +23,7 @@ const FRIENDLY = new Map([
 const NETWORK = 'Could not reach the local server. Check that regex-change serve is still running, then try again.';
 const TIMEOUT_COMPARE = 'The comparison took too long — try again.';
 const TIMEOUT_EXPORT = 'The export took too long — try again.';
+const TIMEOUT_TRACE = 'The trace took too long — try again.';
 const UNEXPECTED = 'The server answered with something this page does not understand. Reload the page and try again.';
 const UNKNOWN_STATUS = 'The server answered in a way this page did not expect. Try again.';
 
@@ -182,6 +184,27 @@ export async function exportCases(old, next) {
   const report = parseJson(answer.text);
   if (isObject(report) && report.status === 'INCONCLUSIVE') return { kind: 'not-exportable' };
   return { kind: 'error', status: 200, message: UNEXPECTED };
+}
+
+// One pattern, one input. Resolves to {kind:'trace', trace} (a validated COMPLETE or INCONCLUSIVE
+// answer), {kind:'bad-input', code, start}, {kind:'bad-pattern'}, or the shared failure kinds.
+export async function trace(pattern, input) {
+  const answer = await postJson('/api/trace', { pattern, input });
+  if (answer.failure) return failed(answer, TIMEOUT_TRACE);
+  if (answer.response.status === 422) {
+    const body = parseJson(answer.text);
+    const list = isObject(body) && body.status === 'INVALID' && Array.isArray(body.diagnostics) ? body.diagnostics.filter(isObject) : [];
+    const bad = list.find((d) => d.side === 'input');
+    if (bad) {
+      const start = Number.isInteger(bad.start) && bad.start >= 0 ? bad.start : 0;
+      return { kind: 'bad-input', code: typeof bad.code === 'string' ? bad.code : '', start };
+    }
+    if (list.some((d) => d.side === 'pattern')) return { kind: 'bad-pattern' };
+  }
+  if (answer.response.status !== 200) return classifyFailure(answer);
+  const body = parseJson(answer.text);
+  if (!validateTrace(body, input)) return { kind: 'error', status: 200, message: UNEXPECTED };
+  return { kind: 'trace', trace: body };
 }
 
 export async function getDialect() {

@@ -19,7 +19,8 @@ ESSENTIAL = {
     "tabs", "tab", "panel", "band", "proved", "unproven", "stale", "stale-note", "seal",
     "relglyph", "chip", "blank", "wrow", "added", "removed", "none", "unknown",
     "wact", "rawwarn", "menu", "mi", "toast", "toasts", "dhead", "dbody", "key", "btn",
-    "primary", "quiet",
+    "primary", "quiet", "tside", "tverdict", "tacc", "trej", "tinc", "tsum", "tstrip", "tscroll",
+    "tfinal", "tdead", "tstart",
 }  # fmt: skip
 
 CLASS_EXPRESSION = re.compile(r"class:\s*((?:'[^']*'|[\w.]+|\s*\+\s*|\([^()]*\))+)")
@@ -28,7 +29,9 @@ BAND_STATE = re.compile(r"cls:\s*([^,\n]+)")
 CLASS_LIST = re.compile(r"classList\.(?:add|toggle|remove)\('([^']+)'")
 BUTTON_EXTRA = re.compile(r"button\('[^']*',\s*[\w.]+,\s*'([a-z][\w-]*)'\)")
 ROW_KIND = re.compile(r"\brow\('([a-z]+)',")  # 'wrow ' + kind
-CONCAT_PREFIX = re.compile(r"'(btn|wrow|band) '\s*\+")
+CONCAT_PREFIX = re.compile(r"'(btn|wrow|band|tside) '\s*\+")
+# `const NAME_CLASS = { key: 'a b', ... }` lookup tables (trace view): every literal is emitted.
+CLASS_TABLE = re.compile(r"\b[A-Z_]*CLASS\s*=\s*\{([^}]*)\}")
 
 
 def css_text() -> str:
@@ -57,6 +60,9 @@ def emitted_classes() -> set[str]:
         found |= set(BUTTON_EXTRA.findall(text))
         found |= set(ROW_KIND.findall(text))
         found |= set(CONCAT_PREFIX.findall(text))
+        for table in CLASS_TABLE.findall(text):
+            for literal in LITERAL.findall(table):
+                found |= set(literal.split())
     return found
 
 
@@ -86,11 +92,43 @@ def test_essential_classes_are_emitted_and_styled() -> None:
     assert ESSENTIAL <= css_classes(), sorted(ESSENTIAL - css_classes())
 
 
+def test_trace_verdicts_are_three_distinct_styles_not_colour_alone() -> None:
+    """accepted (filled), rejected (outlined) and inconclusive (dashed) must not look alike."""
+    css = css_text()
+    rules = {
+        name: re.search(rf"\.tverdict\.{name}\s*\{{([^}}]*)\}}", css)
+        for name in ("tacc", "trej", "tinc")
+    }
+    bodies = {}
+    for name, match in rules.items():
+        assert match is not None, name
+        bodies[name] = match.group(1)
+    assert len(set(bodies.values())) == 3
+    assert "dashed" in bodies["tinc"]
+    assert "repeating-linear-gradient" in bodies["tinc"]  # hatched like the INCONCLUSIVE band
+    assert "dashed" not in bodies["trej"]
+    assert "dashed" not in bodies["tacc"]
+    assert "background: var(--ink)" in bodies["tacc"]
+    assert "background" not in bodies["trej"]
+
+
+def test_trace_tables_scroll_inside_their_region() -> None:
+    css = css_text()
+    region = re.search(r"\.tscroll\s*\{([^}]*)\}", css)
+    assert region is not None
+    assert "overflow: auto" in region.group(1)
+    assert "max-height" in region.group(1)
+    side = re.search(r"\.tside\s*\{([^}]*)\}", css)
+    assert side is not None
+    assert "min-width: 0" in side.group(1)  # lets the grid cell shrink so the table scrolls
+
+
 def test_attribute_state_rules_exist() -> None:
     css = css_text()
     for selector in (
         '.tab[aria-selected="true"]',
         '.btn[aria-disabled="true"]',
+        '.tab[aria-disabled="true"]',
         ":focus-visible",
         "prefers-reduced-motion",
         "max-width: 719px",

@@ -120,6 +120,7 @@ export function initDialogs(getDialect, retryDialect) {
   const mod = isModMac() ? '⌘' : 'Ctrl';
   const rows = [
     [mod + ' + Enter', 'Compare'],
+    [mod + ' + Enter in the Trace box', 'Trace the input'],
     ['Alt + S', 'Swap old and new'],
     ['?', 'Open this list'],
     ['Esc', 'Close a sheet or menu'],
@@ -135,6 +136,7 @@ export function initDialogs(getDialect, retryDialect) {
     ),
   );
   $('mod-key').textContent = mod + '+Enter';
+  $('trace-mod').textContent = mod + '+Enter';
 
   return {
     openDialect,

@@ -2,7 +2,9 @@
 
 The reports fed to ``validateReport`` come from the real engine (``compare_patterns`` and the
 worker's timeout payload), so the UI's invariant check is tested against every shape the
-server can produce. Skipped with a reason when node is not installed.
+server can produce. The trace payloads fed to ``validateTrace`` come from the real worker job
+(``execute_job("trace", ...)``), including an INCONCLUSIVE one and the worker timeout.
+Skipped with a reason when node is not installed.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from regex_change.analysis.compare import compare_patterns
-from regex_change.worker import timeout_payload
+from regex_change.worker import execute_job, timeout_payload
 
 ROOT = Path(__file__).resolve().parents[2]
 UI_TESTS = ROOT / "tests" / "ui"
@@ -45,12 +47,54 @@ def real_reports() -> list[dict[str, object]]:
     return reports
 
 
+TRACES = [
+    ("a+", "aab"),
+    ("a+", ""),
+    ("a+", "b"),
+    ("", ""),
+    ("a|b", "a"),
+    ("[ab]*", "abba"),
+    (".*", "a\nb\x00\x7f \\"),
+    ("a{3}", "aaaa"),
+    ("a*", "a" * 4096),
+    ("[ab]*a[ab]{11}", "abab"),  # the DFA budget stops the trace: INCONCLUSIVE
+]
+
+
+def real_traces() -> list[dict[str, object]]:
+    """Real worker trace payloads plus the minimized graph of the same pattern (compare report).
+
+    The UI labels the dead state from the compare report's minimized graph, so the real
+    payloads let the node tests check that trace state ids belong to that graph.
+    """
+    traces: list[dict[str, object]] = []
+    for pattern, text in TRACES:
+        kind, payload = execute_job("trace", {"pattern": pattern, "input": text})
+        assert kind == "trace"
+        report = compare_patterns(pattern, pattern).to_dict()
+        graphs = report["graphs"]
+        assert isinstance(graphs, dict)
+        sides = {"old": graphs["old"], "new": graphs["new"]}
+        traces.append(
+            {"label": f"{pattern!r} on {len(text)} chars", "pattern": pattern, "input": text,
+             "payload": payload, "report": {"graphs": sides}}
+        )  # fmt: skip
+    outcome = timeout_payload("trace", {"pattern": "a", "input": "ab"})
+    traces.append(
+        {"label": "worker timeout", "pattern": "a", "input": "ab", "payload": outcome.payload,
+         "report": {"graphs": None}}
+    )  # fmt: skip
+    return traces
+
+
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 def test_node_ui_logic_tests_pass(tmp_path: Path) -> None:
     assert NODE is not None
     reports = tmp_path / "reports.json"
     reports.write_text(json.dumps(real_reports()), encoding="utf-8")
-    env = dict(os.environ, REAL_REPORTS=str(reports))
+    traces = tmp_path / "traces.json"
+    traces.write_text(json.dumps(real_traces()), encoding="utf-8")
+    env = dict(os.environ, REAL_REPORTS=str(reports), REAL_TRACES=str(traces))
     done = subprocess.run(  # noqa: S603 - fixed argv, test-owned directory
         [NODE, "--test", "--test-reporter=tap", *map(str, sorted(UI_TESTS.glob("*.test.mjs")))],
         capture_output=True,
@@ -69,4 +113,4 @@ def test_node_ui_logic_tests_pass(tmp_path: Path) -> None:
     assert skipped
     assert int(failed.group(1)) == 0
     assert int(skipped.group(1)) == 0, "a UI logic test was skipped"
-    assert int(passed.group(1)) >= 15
+    assert int(passed.group(1)) >= 40

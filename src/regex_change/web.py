@@ -535,6 +535,7 @@ STATIC_ASSETS: Final[Mapping[str, str]] = {
     "js/shared.js": "text/javascript",
     "js/store.js": "text/javascript",
     "js/theme.js": "text/javascript",
+    "js/trace-logic.js": "text/javascript",
     "js/view/band.js": "text/javascript",
     "js/view/dialogs.js": "text/javascript",
     "js/view/diff.js": "text/javascript",
@@ -543,6 +544,7 @@ STATIC_ASSETS: Final[Mapping[str, str]] = {
     "js/view/metrics.js": "text/javascript",
     "js/view/tabs.js": "text/javascript",
     "js/view/toast.js": "text/javascript",
+    "js/view/trace.js": "text/javascript",
 }
 
 

@@ -2,8 +2,9 @@
 Status: the CLI (T06) and the loopback HTTP API (T07) are IMPLEMENTED and verified locally on Windows
 (docs/evidence/T06.md, docs/evidence/T07.md). The browser UI foundation (T08a: compare flow, verdict band,
 Differences and Metrics tabs, report/cases downloads, dialect sheet, error states) is IMPLEMENTED and
-verified locally (docs/evidence/T08a.md). The Trace tab, Automata graphs and transition table (T08b/T08c)
-and the accessibility/responsive remainder (T08d) are NOT implemented. Linux/CI runs are NOT_RUN.
+verified locally (docs/evidence/T08a.md). The Trace tab (T08b: POST /api/trace from the UI) is IMPLEMENTED
+and verified locally (docs/evidence/T08b.md). The Automata graphs and transition table (T08c) and the
+accessibility/responsive remainder (T08d) are NOT implemented. Linux/CI runs are NOT_RUN.
 CLI:
 regex-change compare --old PATTERN --new PATTERN [--json] [--output FILE] [--force]
 regex-change trace --pattern PATTERN --input TEXT [--json]
@@ -87,8 +88,13 @@ ever sent. OpenAPI/docs pages are disabled; access log and proxy headers are off
 - All the headers above (including the CSP) apply to static responses too. The UI loads no external
   URL, uses no inline script or style, and the CSP requires Trusted Types, which the UI does not need
   because it creates no script sink (text is set only through textContent).
-- The UI calls only the existing POST /api/compare, POST /api/export and GET /api/dialect. It adds no
-  endpoint and no persistence. The Trace tab would use POST /api/trace but is not built (T08b).
+- The UI calls only the existing POST /api/compare, POST /api/export, POST /api/trace and GET /api/dialect.
+  It adds no endpoint and no persistence. The Trace tab (T08b) sends POST /api/trace sequentially, first for
+  the old pattern and then for the new pattern, with the same exact input; a 422 carrying an old-side or
+  new-side diagnostic is shown as an error.
+- State id mapping (D-078): the trace endpoint traces the MINIMIZED DFA. State ids in a trace response
+  therefore match `graphs.<side>.minimized` in the compare report, NOT `graphs.<side>.dfa`. The Automata tab
+  (T08c) must link trace state ids to the minimized graph.
 - Witness display states derived from the report (see D-071): proved witness, proved none (direction
   complete with null witness), Unknown (direction incomplete with null witness), and a proved witness
   shown inside an INCONCLUSIVE result. The report layer rejects an incomplete direction that carries a

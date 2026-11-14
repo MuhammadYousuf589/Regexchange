@@ -184,3 +184,15 @@ These pick one reading of ambiguous approved text; none changes approved semanti
 - D-075 (T08a) UI logic is also tested with node (tests/ui/*.test.mjs, 27 tests) through the pytest wrapper
   tests/integration/test_ui_logic.py; a regression test (test_css_classes.py) guards the CSS defect found by eye.
 - D-076 (M1/T08a) docs/mockups is a design reference only, not the shipped UI and not evidence of behaviour.
+- D-077 (T08b) The Trace tab calls POST /api/trace sequentially (old pattern, then new pattern) with one exact
+  input; "Trace this" on a witness sets that witness as the exact input. A stale exact value is cleared when the
+  user types. A 422 with an old/new-side diagnostic is shown as an error. No new endpoint.
+- D-078 (T08b) The trace endpoint traces the MINIMIZED DFA, so trace state ids match graphs.<side>.minimized,
+  not graphs.<side>.dfa. T08c must link trace state ids to the minimized graph.
+- D-079 (T08b) Honest trace display: an INCONCLUSIVE comparison shows "Could not trace", never "Rejected";
+  non-ASCII input gets an ASCII message and the text is kept; control characters are shown escaped (\x0a);
+  dead states are labelled; long traces are windowed (200 rows) with a Show all toggle.
+- D-080 (T08b) UI robustness: identical toasts refresh the timer instead of stacking; state ids above
+  MAX_STATE_ID (1000000) are rejected by the UI guard; the busy flag is cleared in try/finally.
+- D-081 (T08b) AUDIT-9: the wall-clock test tests/qa/test_t04_acceptance.py (2000-state DFA under 1 s) flaked
+  once under load; not changed in T08b; to be made robust in T09.

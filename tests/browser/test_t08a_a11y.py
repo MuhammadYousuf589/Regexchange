@@ -131,32 +131,55 @@ def test_shortcuts_sheet_via_question_mark(ui: Any) -> None:
 
 def test_tabs_only_built_ones_with_roving_tabindex(ui: Any) -> None:
     tabs = ui.page.get_by_role("tab")
-    assert [t.strip() for t in tabs.all_inner_texts()] == ["Differences", "Metrics"]
-    assert ui.page.get_by_role("tab", name=re.compile("Trace|Automata")).count() == 0
-    tablist = ui.page.get_by_role("tablist", name="Evidence")
-    assert tablist.is_visible()
-    diff, metrics = tabs.nth(0), tabs.nth(1)
+    assert [t.strip() for t in tabs.all_inner_texts()] == ["Differences", "Trace", "Metrics"]
+    assert ui.page.get_by_role("tab", name=re.compile("Automata")).count() == 0
+    assert ui.page.get_by_role("tablist", name="Evidence").is_visible()
+    diff, trace, metrics = tabs.nth(0), tabs.nth(1), tabs.nth(2)
     assert diff.get_attribute("aria-selected") == "true"
     assert diff.get_attribute("tabindex") == "0"
-    assert metrics.get_attribute("aria-selected") == "false"
+    assert trace.get_attribute("aria-disabled") == "true"
+    assert trace.get_attribute("aria-selected") == "false"
     assert metrics.get_attribute("tabindex") == "-1"
+    # no result yet: arrows skip the disabled Trace tab
     diff.focus()
     ui.page.keyboard.press("ArrowRight")
     assert focused(ui)["id"] == "tab-metrics"
     assert metrics.get_attribute("aria-selected") == "true"
     assert metrics.get_attribute("tabindex") == "0"
     assert diff.get_attribute("tabindex") == "-1"
-    assert diff.get_attribute("aria-selected") == "false"
     assert ui.page.get_by_role("tabpanel", name="Metrics").is_visible()
     assert not ui.page.get_by_role("tabpanel", name="Differences").is_visible()
-    ui.page.keyboard.press("ArrowRight")  # wraps
+    ui.page.keyboard.press("ArrowLeft")  # skips Trace again
     assert focused(ui)["id"] == "tab-diff"
     ui.page.keyboard.press("End")
     assert focused(ui)["id"] == "tab-metrics"
     ui.page.keyboard.press("Home")
     assert focused(ui)["id"] == "tab-diff"
-    ui.page.keyboard.press("ArrowLeft")
+    # clicking the disabled tab explains why and does not switch
+    trace.click(force=True)
+    ui.page.get_by_text(
+        "Run a comparison first, then trace an input through both patterns."
+    ).first.wait_for()
+    assert trace.get_attribute("aria-selected") == "false"
+    assert diff.get_attribute("aria-selected") == "true"
+    # with a result the design order is Differences, Trace, Metrics
+    ui.compare("a|b", "[ab]")
+    assert trace.get_attribute("aria-disabled") in (None, "false")
+    diff.focus()
+    ui.page.keyboard.press("ArrowRight")
+    assert focused(ui)["id"] == "tab-trace"
+    assert trace.get_attribute("aria-selected") == "true"
+    assert trace.get_attribute("tabindex") == "0"
+    assert diff.get_attribute("tabindex") == "-1"
+    assert ui.page.get_by_role("tabpanel", name="Trace").is_visible()
+    ui.page.keyboard.press("ArrowRight")
     assert focused(ui)["id"] == "tab-metrics"
+    ui.page.keyboard.press("ArrowRight")  # wraps
+    assert focused(ui)["id"] == "tab-diff"
+    ui.page.keyboard.press("End")
+    assert focused(ui)["id"] == "tab-metrics"
+    ui.page.keyboard.press("ArrowLeft")
+    assert focused(ui)["id"] == "tab-trace"
     # only the selected tab is a Tab stop
     ui.page.keyboard.press("Shift+Tab")
     assert focused(ui)["id"] != "tab-diff"
@@ -293,7 +316,7 @@ def test_keyboard_only_journey_and_focus_rings(make_page: Any) -> None:
     assert "Narrowed" in u.band_text()
     # continue: tab to the tab strip, switch with arrows, reach the export buttons
     seen = []
-    for _ in range(8):
+    for _ in range(24):
         u.page.keyboard.press("Tab")
         f = focused(u)
         if f["tag"] == "BODY":  # tabbed past the last control, out of the document
@@ -303,6 +326,8 @@ def test_keyboard_only_journey_and_focus_rings(make_page: Any) -> None:
     assert "tab-diff" in seen
     assert any("Download report" in str(s) or s == "btn-report" for s in seen), seen
     u.page.get_by_role("tab", name="Differences").focus()
+    u.page.keyboard.press("ArrowRight")
+    assert focused(u)["id"] == "tab-trace"
     u.page.keyboard.press("ArrowRight")
     assert focused(u)["id"] == "tab-metrics"
     assert u.page.get_by_role("row").filter(has_text="Minimized DFA").first.is_visible()

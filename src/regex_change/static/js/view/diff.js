@@ -6,6 +6,7 @@ import { $, button, h, icon, replaceKeepingFocus } from '../dom.js';
 import { EMPTY_LABEL, escapedCopy, shownWitness } from '../format.js';
 import { chipCaption, classifyWitness, isPlainPrintable, noneLabel, previously } from '../logic.js';
 import { emptyNote, staleNote, variants } from '../shared.js';
+import { shownCapped } from '../trace-logic.js';
 
 function noneProved() {
   return h(
@@ -53,7 +54,7 @@ function copyActions(value, copy) {
   ];
 }
 
-function row(kind, w, copy, inconclusive) {
+function row(kind, w, copy, inconclusive, traceIt) {
   const added = kind === 'added';
   const tag = h(
     'div',
@@ -65,11 +66,16 @@ function row(kind, w, copy, inconclusive) {
   const state = classifyWitness(w);
   if (state.kind === 'none-proved') body.append(noneProved());
   else if (state.kind === 'unknown') body.append(unknown());
-  else body.append(witnessChip(w, state, inconclusive), h('div', { class: 'wact' }, ...copyActions(w.witness, copy)));
+  else {
+    const trace = button('Trace this', () => traceIt(w.witness));
+    // Visible text stays "Trace this"; the name starts with it and tells the two rows apart.
+    trace.setAttribute('aria-label', 'Trace this ' + kind + ' example: ' + (state.empty ? 'empty string' : shownCapped(w.witness, 40)));
+    body.append(witnessChip(w, state, inconclusive), h('div', { class: 'wact' }, trace, ...copyActions(w.witness, copy)));
+  }
   return h('div', { class: 'wrow ' + kind }, tag, body);
 }
 
-export function renderDiff(state, copy) {
+export function renderDiff(state, copy, traceIt) {
   const panel = $('panel-diff');
   if (state.view !== 'result') {
     replaceKeepingFocus(panel, [emptyNote()], panel);
@@ -85,8 +91,8 @@ export function renderDiff(state, copy) {
     [
       staleNote('Previous result — patterns changed, press Compare.'),
       h('p', { class: 'lede' }, ...variants(lede, previously(lede))),
-      row('added', report.added, copy, inconclusive),
-      row('removed', report.removed, copy, inconclusive),
+      row('added', report.added, copy, inconclusive, traceIt),
+      row('removed', report.removed, copy, inconclusive, traceIt),
     ],
     panel,
   );

@@ -64,9 +64,26 @@
 
   <div class="tabs" id="tabs" role="tablist" aria-label="Evidence">
     <button type="button" class="tab" role="tab" id="tab-diff" aria-controls="panel-diff" aria-selected="true" tabindex="0">Differences</button>
+    <button type="button" class="tab" role="tab" id="tab-trace" aria-controls="panel-trace" aria-selected="false" aria-disabled="true" tabindex="-1">Trace</button>
     <button type="button" class="tab" role="tab" id="tab-metrics" aria-controls="panel-metrics" aria-selected="false" tabindex="-1">Metrics</button>
   </div>
   <div class="panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff" tabindex="0"></div>
+  <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" tabindex="0" hidden>
+    <p class="lede" id="trace-target"></p>
+    <div class="tform">
+      <div class="lab tlab"><label for="trace-in">Input string to trace</label><span class="count" id="trace-count">0/4096</span></div>
+      <textarea id="trace-in" class="tin" rows="2" maxlength="4096" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-describedby="trace-help trace-input-msg"></textarea>
+      <p class="why" id="trace-help">ASCII characters only; leave the box empty to trace the empty string. Enter starts a new line, Ctrl+Enter traces.</p>
+      <p class="msg tmsg" id="trace-input-msg" hidden></p>
+      <p class="tesc"><span class="tlabel">Escaped view</span> <code id="trace-escaped"></code></p>
+      <div class="quick" id="trace-chips"></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="btn-trace" aria-keyshortcuts="Control+Enter Meta+Enter">Trace <kbd id="trace-mod">Ctrl+Enter</kbd></button>
+      </div>
+    </div>
+    <p class="sr" id="trace-live" role="status" aria-live="polite"></p>
+    <div id="trace-out"></div>
+  </div>
   <div class="panel" id="panel-metrics" role="tabpanel" aria-labelledby="tab-metrics" tabindex="0" hidden></div>
 
   <div class="exportbar" id="exportbar">

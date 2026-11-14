@@ -62,6 +62,20 @@ export function chipCaption(inconclusive, empty, stale) {
   return stale ? previously(base) : base;
 }
 
+// Toast de-duplication. `live` lists the toasts on screen as {message, action}. The same text
+// without an action refreshes the existing toast's timer (never stacks); the same text with the
+// very same action object refreshes too; the same text with a different action replaces it;
+// anything else is added.
+export function classifyToast(live, message, action) {
+  const index = live.findIndex((toast) => toast.message === message);
+  if (index < 0) return { kind: 'add', index: -1 };
+  const had = live[index].action || null;
+  const next = action || null;
+  if (had === null && next === null) return { kind: 'refresh', index };
+  if (had === next) return { kind: 'refresh', index };
+  return { kind: 'replace', index };
+}
+
 // Stale-state DOM work is needed only when the stale flag flips or the verdict region was just
 // rebuilt (fresh nodes); otherwise typing must cause no DOM writes inside the live region.
 export const shouldApplyStale = (last, stale, rebuilt) => rebuilt || last !== stale;

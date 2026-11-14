@@ -7,8 +7,13 @@ T07 (loopback HTTP API, worker, serve): evidence docs/evidence/T07.md.
 T08 IN_PROGRESS. T08a (UI foundation) COMPLETED: evidence docs/evidence/T08a.md. Full suite
 (default order, includes browser): 3305 passed, 3 skipped (2 POSIX FIFO, 1 POSIX permission bits), 443 s.
 Browser suite 71 tests (Chrome 157, Playwright 1.65.2) and 27 node UI-logic tests pass.
-Open: T08b Trace tab, T08c Automata graphs + transition table (FR-009 NOT done), T08d accessibility and
-responsive polish, T08e remaining browser journey/safety tests.
+2026-11-15: T08b (Trace tab) COMPLETED: evidence docs/evidence/T08b.md. Full suite (includes browser):
+3362 passed, 0 failed, 3 skipped, exit 0; ruff, format, mypy, pip check, verify all exit 0; real-Chrome
+trace journey 15/15 checks (Windows, Chrome 157 only). Trace state ids refer to the minimized DFA (D-078).
+Open: T08c Automata graphs + transition table (FR-009 NOT done; next task, must link trace states to
+graphs.<side>.minimized), T08d accessibility and responsive polish, T08e remaining browser journey/safety
+tests. AUDIT-9: one wall-clock test (tests/qa/test_t04_acceptance.py, 2000-state DFA under 1 s) flaked once
+under load; fix in T09.
 Not verified: Linux/other Python and non-Chrome browsers (T09 CI), screen reader and axe runs, clean wheel
 install of the UI. The console launcher regex-change.exe ran on this machine (ISS-012 not reproduced); open
 until CI/clean install.

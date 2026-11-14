@@ -554,12 +554,13 @@ def test_only_theme_is_persisted() -> None:
     assert re.findall(r"getItem\(([^)]*)\)", init) == [f"'{THEME_KEY}'"]
 
 
-def test_requests_only_go_to_the_three_api_paths() -> None:
+def test_requests_only_go_to_the_four_api_paths() -> None:
     api = (STATIC / "js" / "api.js").read_text(encoding="utf-8")
     assert sorted(set(re.findall(r"""['"](/[^'"]*)['"]""", api))) == [
         "/api/compare",
         "/api/dialect",
         "/api/export",
+        "/api/trace",
     ]
     for path in static_files():
         if path.suffix == ".js" and path.name != "api.js":
