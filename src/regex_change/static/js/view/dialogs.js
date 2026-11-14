@@ -85,7 +85,11 @@ function verdictGuide() {
 export function initDialogs(getDialect, retryDialect) {
   for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('close', () => {
-      if (opener && document.contains(opener)) opener.focus();
+      // The close event is queued, so the user may already have moved focus on (Tab, typing).
+      // Give focus back only if it was left with nothing, never take it from a control in use.
+      const here = document.activeElement;
+      const unclaimed = !here || here === document.body || here === document.documentElement || dialog.contains(here);
+      if (unclaimed && opener && document.contains(opener)) opener.focus();
     });
     dialog.addEventListener('click', (e) => {
       if (e.target === dialog) dialog.close();

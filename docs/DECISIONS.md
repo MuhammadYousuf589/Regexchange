@@ -212,3 +212,7 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   underlined, spinner on system colours). tokens.css unchanged because no token failed. The contrast test
   models the CSS in Python and does not measure every pixel. The text-spacing test uses bypass_csp only in its
   own browser context; the production CSP is unchanged.
+- D-087 (T08e) Dialog close restores focus to the opener only when focus is on body, documentElement or inside
+  the closed dialog. The close event is queued, so an unconditional opener.focus() could take focus from a field
+  the user had already reached (defect D-T08e-1). No independent reviewer pass on this fix; the regression
+  test fails on the old handler and passes on the new one (MAIN verified).

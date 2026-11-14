@@ -23,7 +23,7 @@ Users: one local developer role. No accounts, roles, database or hosting (SRS "U
 | Core (lexer, parser, NFA, DFA, minimize, trace, product BFS, report, cases) | Done, committed, T01-T06, 100% core coverage |
 | CLI: compare, trace, export, check-cases | Done, committed |
 | T07 HTTP API, worker process, `serve` | Implemented, uncommitted, not independently reviewed |
-| T08 Web UI | Not started. `static/index.html` is a 16-line placeholder |
+| T08 Web UI | Implemented since this snapshot (T08a-T08e, see the status table below); this row is the original pre-T08 state |
 | T09 Release validation (CI matrix, clean install, browser journey, benchmark) | Not started |
 | Open issues relevant to UI | ISS-006, ISS-009 (UI safety/accessibility), ISS-014 (extra HTTP codes not in approved API.md) |
 
@@ -197,6 +197,6 @@ The blueprint above is unchanged design text; this table records what exists. So
 | T08b witness rows, copy, Trace tab and state strip, export downloads | Implemented and verified locally (Chrome, Windows): witness rows, copy and downloads (T08a); Trace tab with Trace this, per-side step table and summary (T08b, docs/evidence/T08b.md). A separate state strip is not claimed |
 | T08c Automata tab, graphs, table fallback, omitted-graph handling | Implemented and verified locally (Chrome, Windows, docs/evidence/T08c.md): graphs, transition table, "Not built"/"Omitted: reason" states. Omitted stages have no table fallback (ISS-019); the blueprint journey line "show the reason and the transition table" is therefore only partly met |
 | T08d accessibility and responsive pass, reduced motion, shortcut polish | Implemented and measured locally (Chrome 157, Windows, docs/evidence/T08d.md): contrast, 320 px reflow, target size, keyboard walk, reduced motion, forced-colors emulation, text spacing, structure checks. Not measured: screen reader, axe, other browsers, print, real High Contrast; no independent review of the T08d tests |
-| T08e browser journey and static safety tests | In progress: tests/browser and tests/ui cover the T08a and T08b (Trace) screens |
-| Section 11 criteria | Measured (Chrome/Windows, T08d): contrast for light, dark and auto-dark (49 pairs pass); 320 px reflow (no horizontal scroll at 320x640 and 320x256); reduced motion; keyboard walk. NOT measured: axe-style automated check (no axe or Lighthouse run), 768 and 1280 px not separately claimed, screen reader, other browsers. Journeys 1-6 (T08e): not met yet |
+| T08e browser journey and static safety tests | Implemented and verified locally (Chrome 157, Windows, docs/evidence/T08e.md): 20 real-browser tests for journeys 1-6, privacy and static safety. Chrome only, 1280x900 headless; no independent review of the tests |
+| Section 11 criteria | Measured (Chrome/Windows, T08d): contrast for light, dark and auto-dark (49 pairs pass); 320 px reflow (no horizontal scroll at 320x640 and 320x256); reduced motion; keyboard walk. NOT measured: axe-style automated check (no axe or Lighthouse run), 768 and 1280 px not separately claimed, screen reader, other browsers. Journeys 1-6 (T08e): now run as automated tests in Chrome/Windows (docs/evidence/T08e.md); the omitted-stage table line stays partly met (ISS-019) |
 | Mockup (docs/mockups) | Design reference only; not shipped UI |
