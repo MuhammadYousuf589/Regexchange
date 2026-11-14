@@ -637,7 +637,7 @@ def test_product_pair_admission_boundary() -> None:
         "(a{100}){100}",
     ],
 )
-def test_nested_repeat_bombs_stop_fast(pattern: str) -> None:
+def test_nested_repeat_bombs_stop_at_nfa_limit_within_one_second_guard(pattern: str) -> None:
     b = Budget()
     t0 = time.perf_counter()
     with pytest.raises(BudgetExceeded) as info:

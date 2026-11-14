@@ -911,20 +911,22 @@ def test_deadline_trips_mid_refinement_not_only_at_entry(big_dfa: DFA) -> None:
     assert total.reads > 10, "minimize of 1025 states should read the clock repeatedly"
 
 
-def _big_hand_dfa() -> DFA:
-    # 2000 states: 0..1989 form an 'a'-cycle (accepting iff i % 10 == 0; 1990 = 199 * 10, so
-    # the cycle is consistent mod 10); every other code from cycle state i goes to dead copy
-    # 1990 + i % 10; the 10 dead copies cycle among themselves on every code.
-    # Minimal: 10 cycle classes (i mod 10) + 1 dead state = 11.
-    def delta(s: int, code: int) -> int:
-        if s >= 1990:
-            return 1990 + (s - 1990 + 1) % 10
-        if code == A:
-            return (s + 1) % 1990
-        return 1990 + s % 10
+def _big_hand_dfa(cycle: int = 1990) -> DFA:
+    # cycle + 10 states (2000 by default): 0..cycle-1 form an 'a'-cycle (accepting iff
+    # i % 10 == 0; ``cycle`` must be a multiple of 10 so the cycle is consistent mod 10); every
+    # other code from cycle state i goes to dead copy cycle + i % 10; the 10 dead copies cycle
+    # among themselves on every code. Minimal: 10 cycle classes (i mod 10) + 1 dead state = 11.
+    assert cycle % 10 == 0
 
-    acc = {s for s in range(1990) if s % 10 == 0}
-    return _hand_dfa(2000, acc, [_rest(A), frozenset({A})], delta)
+    def delta(s: int, code: int) -> int:
+        if s >= cycle:
+            return cycle + (s - cycle + 1) % 10
+        if code == A:
+            return (s + 1) % cycle
+        return cycle + s % 10
+
+    acc = {s for s in range(cycle) if s % 10 == 0}
+    return _hand_dfa(cycle + 10, acc, [_rest(A), frozenset({A})], delta)
 
 
 #: AUDIT-9: wall-clock limits below are load-tolerant guards against a gross (accidentally
@@ -951,7 +953,8 @@ def _best_of(runs: int, fn: Callable[[], Any]) -> tuple[Any, float]:
     return result, best
 
 
-def test_2000_state_dfa_minimizes_under_one_second() -> None:
+def test_2000_state_dfa_minimizes_within_load_tolerant_limit() -> None:
+    # Name matches the guard: a 10 s gross-regression bound, not a one-second claim.
     dfa = _big_hand_dfa()
     res, best = _best_of(3, lambda: minimize(dfa, _perf_budget()))
     assert (res.before, res.after) == (2000, 11)
@@ -964,7 +967,24 @@ def test_2000_state_dfa_minimizes_under_one_second() -> None:
     assert _equivalent(rnd, rres.minimized) is None
 
 
-def test_2000_state_128_class_dfa_minimizes_under_one_second() -> None:
+def test_minimize_time_scales_subquadratically_from_n_to_4n() -> None:
+    """Scaling guard (AUDIT-9 follow-up): 4x the states must cost far less than 16x the time.
+
+    A quadratic minimizer would take about 16x as long at 4n; the bound 12 leaves room for timer
+    noise and load while still failing a quadratic regression. Best of 3 per size, constant
+    clock so the budget deadline cannot interfere. Correctness is asserted at both sizes.
+    Measured idle: about 1.8 ms at 2000 states, 6 ms at 8000 (ratio about 3.5).
+    """
+    small, big = _big_hand_dfa(1990), _big_hand_dfa(7990)
+    res_small, t_small = _best_of(5, lambda: minimize(small, _perf_budget()))
+    res_big, t_big = _best_of(5, lambda: minimize(big, _perf_budget()))
+    assert (res_small.before, res_small.after) == (2000, 11)
+    assert (res_big.before, res_big.after) == (8000, 11)
+    ratio = t_big / max(t_small, 1e-4)
+    assert ratio < 12.0, f"4x states took {ratio:.1f}x as long ({t_small:.4f}s -> {t_big:.4f}s)"
+
+
+def test_2000_state_128_class_dfa_minimizes_within_load_tolerant_limit() -> None:
     # Worst-ish case for the class count: 2000 states x 128 singleton classes, random table.
     rng = random.Random(5)  # noqa: S311 - deterministic test data, not crypto
     n = 2000

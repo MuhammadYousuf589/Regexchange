@@ -452,7 +452,7 @@ def test_deadline_checked_after_model_is_built() -> None:
         minimize(dfa, Budget(clock=lambda: readings.pop(0)))
 
 
-def test_near_budget_dfa_minimizes_quickly() -> None:
+def test_near_budget_dfa_minimizes_within_load_tolerant_limit() -> None:
     # AUDIT-9: the compile also runs under a constant clock (it flaked on the 2 s deadline
     # under CPU load, BudgetExceeded kind "deadline").
     dfa = compile_pattern("(.{0,100}){19}", Budget(clock=lambda: 0.0)).dfa

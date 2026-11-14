@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
@@ -714,6 +715,45 @@ def test_metrics_for_complete_comparison() -> None:
     assert report.metrics.new.minimized_states == old.num_states
     assert report.metrics.old.nfa_states == compile_pattern("a|b", Budget()).nfa.num_states
     assert report.metrics.old.dfa_states == compile_pattern("a|b", Budget()).dfa.num_states
+
+
+def test_near_budget_pair_completes_end_to_end_with_default_budget() -> None:
+    """M5: a pair near the DFA-state budget finishes COMPLETE through the public entry point.
+
+    ``(.{0,100}){19}`` compiles to about 1900 DFA states (limit 2000) and ``{18}`` to about 1800.
+    The default ``Budget()`` (real clock, 2 s algorithm deadline) is used on purpose, so this is
+    the only test that proves the shipped limits still admit this class of pattern. It takes
+    about 1 s idle. On a heavily loaded machine the 2 s deadline can legitimately fire, which is
+    an INCONCLUSIVE result of kind "deadline" (never a wrong verdict): that single case is
+    retried ONCE and the retry is announced on stderr. Any other INCONCLUSIVE reason, or a
+    second deadline, fails the test. The outer wall bound only catches a gross hang.
+    """
+    old, new = "(.{0,100}){19}", "(.{0,100}){18}"
+    report = None
+    for attempt in (1, 2):
+        started = time.perf_counter()
+        report = compare_patterns(old, new)
+        elapsed = time.perf_counter() - started
+        assert elapsed < 30.0, f"gross slowdown: {elapsed:.1f}s"
+        if report.status == "COMPLETE":
+            break
+        reason = str(report.reason)
+        if attempt == 1 and "time budget" in reason:
+            print(
+                f"RETRY: attempt 1 hit the 2 s deadline under load ({elapsed:.2f}s)",
+                file=sys.stderr,
+            )
+            continue
+        pytest.fail(f"attempt {attempt}: expected COMPLETE, got {report.status}: {reason}")
+    assert report is not None
+    assert report.status == "COMPLETE"
+    assert report.relation == "narrowed"
+    assert report.removed.complete
+    assert report.added.complete
+    assert report.added.witness is None
+    assert report.removed.witness is not None
+    assert len(report.removed.witness) == 1801  # shortest string only the {19} form accepts
+    assert report.metrics.old.dfa_states > 1800
 
 
 # --- determinism (NFR-003) ----------------------------------------------------------------

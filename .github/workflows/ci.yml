@@ -116,10 +116,17 @@ jobs:
             "$(ls "$RUNNER_TEMP"/dist/*.whl)" "$(ls "$RUNNER_TEMP"/dist/*.tar.gz)" "$VPY"
 
       - name: NFR-008 benchmark (numbers for the log; CI runners are not the documented machine)
-        # Runs in the wheel venv (it has the runtime deps). Not a release gate: NFR-008 is a
-        # proposed P1 target to be judged on a documented machine, so a miss is reported
-        # in the log without failing the build.
+        # Measures the INSTALLED wheel (--installed: no sys.path/PYTHONPATH tricks, run from a
+        # directory outside the repo with python -I). Not a release gate: NFR-008 is a proposed
+        # P1 target to be judged on a documented machine, so ONLY the benchmark's dedicated
+        # "every pair COMPLETE but the 2 s target was missed" exit code (3) is tolerated. A crash,
+        # a non-COMPLETE pair (exit 1) or any other failure fails the job.
         run: |
-          cd "$GITHUB_WORKSPACE"
-          "$VPY" scripts/benchmark.py --runs 5
-        continue-on-error: true
+          cd "$RUNNER_TEMP"
+          rc=0
+          "$VPY" -I "$GITHUB_WORKSPACE/scripts/benchmark.py" --installed --runs 5 || rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "::warning::NFR-008 target missed on this runner (informational, exit 3)"
+            exit 0
+          fi
+          exit "$rc"

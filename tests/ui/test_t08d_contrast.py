@@ -58,7 +58,7 @@ def _over(top: Rgba, bottom: Rgba) -> Rgba:
 
 def _lin(v: float) -> float:
     v /= 255
-    return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4  # sRGB (IEC 61966-2-1)
 
 
 def _lum(c: Rgba) -> float:
@@ -70,18 +70,32 @@ def ratio(a: Rgba, b: Rgba) -> float:
     return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 
 
+COLOUR_KEYS = (
+    "paper surface ink g1 g2 edge rule hatch hover old new added removed danger focus".split()
+)
+
+
 def themes() -> dict[str, dict[str, Rgba]]:
     light = _decls(_block(":root"))
     dark = _decls(_block(':root[data-theme="dark"]'))
     media = re.search(r"@media \(prefers-color-scheme: dark\)\s*\{(.*)\}\s*$", TOKENS, re.S)
     assert media
     auto_dark = _decls(_block(':root:not([data-theme="light"])', media.group(1)))
-    assert {k: v for k, v in auto_dark.items()} == {
-        k: v for k, v in dark.items() if k in auto_dark
-    }, "prefers-color-scheme dark block drifted from the explicit dark theme"
-    colour_keys = (
-        "paper surface ink g1 g2 edge rule hatch hover old new added removed danger focus".split()
+    # The two dark blocks must define exactly the same tokens with the same values: a token
+    # present in one and missing from the other (a silent fall-back to the light value) fails.
+    assert set(auto_dark) == set(dark), (
+        "dark token sets differ: only explicit "
+        + repr(sorted(set(dark) - set(auto_dark)))
+        + ", only auto "
+        + repr(sorted(set(auto_dark) - set(dark)))
     )
+    assert auto_dark == dark, "prefers-color-scheme dark block drifted from the explicit dark theme"
+    assert set(dark) <= set(light), sorted(set(dark) - set(light))
+    missing_dark = [k for k in COLOUR_KEYS if k not in dark]
+    assert missing_dark == [], (
+        f"colour tokens with no dark value (would reuse light): {missing_dark}"
+    )
+    colour_keys = COLOUR_KEYS
     out = {}
     for name, d in (
         ("light", light),
@@ -207,6 +221,52 @@ def test_input_underline_uses_the_3_to_1_edge_token_not_the_decorative_rule() ->
     m = re.search(r"\.sheet input\s*\{[^}]*border-bottom:\s*1px solid var\(--(\w+)\)", css)
     assert m
     assert m.group(1) == "edge"
+
+
+_COLOUR_PROPS = re.compile(
+    r"^(color|background(-color|-image)?|border(-(top|right|bottom|left))?(-color)?|outline(-color)?"
+    r"|fill|stroke|caret-color|accent-color|text-decoration(-color)?)$"
+)
+
+# Colour tokens that app.css paints with but no TEXT/NONTEXT pair measures, with the reason.
+# `rule` is the hairline divider (decorative, 1.4.11 exempts purely decorative lines); a new
+# entry here needs the same justification, so the set is asserted exactly.
+UNPAIRED_COLOUR_TOKENS = {"rule"}
+
+
+def _css_colour_token_uses() -> tuple[set[str], set[str]]:
+    """(tokens used in colour-bearing properties, local custom properties app.css defines)."""
+    css = re.sub(r"/\*.*?\*/", "", (STATIC / "app.css").read_text(encoding="utf-8"), flags=re.S)
+    used: set[str] = set()
+    local: set[str] = set()
+    for m in re.finditer(r"([\w-]+)\s*:\s*([^;{}]+)", css):
+        prop, value = m.group(1), m.group(2)
+        if prop.startswith("--"):
+            local.add(prop[2:])
+        elif _COLOUR_PROPS.match(prop):
+            used.update(re.findall(r"var\(--([\w-]+)", value))
+    return used, local
+
+
+def test_every_colour_token_painted_by_app_css_is_audited() -> None:
+    used, local = _css_colour_token_uses()
+    assert {"ink", "paper", "edge", "focus"} <= used, used  # the parser really found the uses
+    unknown = used - set(COLOUR_KEYS) - local
+    assert unknown == set(), (
+        f"app.css paints with tokens the audit does not know: {sorted(unknown)}"
+    )
+    # local aliases (--c) may only point at audited tokens
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    for m in re.finditer(r"--(\w+)\s*:\s*var\(--([\w-]+)\)", css):
+        assert m.group(2) in COLOUR_KEYS or m.group(2) in local, m.group(0)
+    # the pair tables name only real tokens, and every painted token is measured or excused
+    paired: set[str] = set()
+    for _label, fg, bg in TEXT_PAIRS + NONTEXT_PAIRS + DIM_TEXT_PAIRS:
+        for spec in (fg, bg):
+            paired.update(re.findall(r"[a-z][a-z0-9]*", spec))  # "hatch/paper", "old@0.8"
+    assert paired <= set(COLOUR_KEYS), sorted(paired - set(COLOUR_KEYS))
+    painted_unpaired = (used & set(COLOUR_KEYS)) - paired
+    assert painted_unpaired == UNPAIRED_COLOUR_TOKENS, sorted(painted_unpaired)
 
 
 def test_forced_colors_block_present() -> None:

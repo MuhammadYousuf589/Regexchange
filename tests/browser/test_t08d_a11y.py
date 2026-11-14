@@ -34,29 +34,44 @@ INTERACTIVE_JS = """() => {
   }
   return out; }"""
 
-TABBABLE_JS = """() => {
+# One identity function for both the expected tab order and the walked order, so the two lists
+# are directly comparable: the id when there is one, else tag|class|accessible-ish label.
+KEY_JS = """const key = (el) => el.id || (el.tagName + '|' + String(el.className) + '|' +
+    (el.getAttribute('aria-label') || el.innerText || '').trim().slice(0, 30));"""
+
+TABBABLE_JS = (
+    "() => {\n"
+    + KEY_JS
+    + """
   const sel = 'button, a[href], input, textarea, select, summary, [tabindex]';
   const out = [];
   for (const el of document.querySelectorAll(sel)) {
     if (el.closest('dialog:not([open])')) continue;
     if (!el.checkVisibility({checkOpacity: false, checkVisibilityCSS: true})) continue;
     if (el.disabled || el.tabIndex < 0) continue;
-    out.push(el.id || (el.className + '|' + (el.getAttribute('aria-label') || el.tagName)));
+    out.push(key(el));
   }
   return out; }"""
+)
 
-# Effective focus indication of document.activeElement: outline (or box-shadow) and its contrast
-# against the nearest opaque background behind the ring.
-FOCUS_INFO_JS = """() => {
+# Effective focus indication of document.activeElement: the outline (the app styles focus with
+# an outline only; a box-shadow is deliberately not accepted because it cannot be told apart from
+# a resting shadow without comparing against the unfocused state) and its contrast against the
+# nearest opaque background behind the ring.
+FOCUS_INFO_JS = (
+    "() => {\n"
+    + KEY_JS
+    + """
   const el = document.activeElement; if (!el || el === document.body) return null;
   const cv = document.createElement('canvas'); cv.width = cv.height = 1;
   const g = cv.getContext('2d', {willReadFrequently: true});
   const rgba = (css) => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = css;
     g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data;
     return [d[0], d[1], d[2], d[3] / 255]; };
+  // translucent colours are composited over their backdrop before any luminance is taken
   const over = (t, b) => [0, 1, 2].map(i => t[i] * t[3] + b[i] * (1 - t[3])).concat([1]);
   const lin = (v) => { v /= 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
   const ratio = (a, b) => { const x = lum(a), y = lum(b);
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -67,13 +82,13 @@ FOCUS_INFO_JS = """() => {
       if (c[3] > 0) base = over(c, base); } return base; };
   const cs = getComputedStyle(el);
   const hasOutline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
-  const hasShadow = cs.boxShadow !== 'none';
   const bg = bgAt(el.parentElement || el);
+  if (bg[3] !== 1) throw new Error('background behind the focus ring is not opaque');
   const ring = hasOutline ? over(rgba(cs.outlineColor), bg) : null;
-  return {id: el.id, tag: el.tagName, label: (el.getAttribute('aria-label') || el.innerText || '')
-      .trim().slice(0, 30), hasOutline, hasShadow, width: parseFloat(cs.outlineWidth),
-    style: cs.outlineStyle, ratio: ring ? ratio(ring, bg) : null,
-    inDialog: !!el.closest('dialog')}; }"""
+  return {id: el.id, key: key(el), tag: el.tagName, hasOutline,
+    width: parseFloat(cs.outlineWidth), style: cs.outlineStyle,
+    ratio: ring ? ratio(ring, bg) : null, inDialog: !!el.closest('dialog')}; }"""
+)
 
 DUP_IDS_JS = """() => { const seen = {}; const dup = [];
   for (const e of document.querySelectorAll('[id]')) { if (seen[e.id]) dup.push(e.id);
@@ -205,25 +220,19 @@ def test_tab_walk_focus_visible_order_no_trap(make_page: Any, tab: str, theme: s
         if info is None:  # focus left the page content (browser chrome): not trapped
             left_document = True
             break
-        ident = info["id"] or "?"
-        visited.append(info["id"] or info["label"])
-        if not (info["hasOutline"] or info["hasShadow"]):
-            bad.append(("no indicator", info))
-        elif info["hasOutline"] and (info["width"] < 2 or info["ratio"] < 3.0):
+        visited.append(info["key"])
+        if not info["hasOutline"]:
+            bad.append(("no outline focus indicator", info))
+        elif info["width"] < 2 or info["ratio"] < 3.0:
             bad.append(("weak ring", info))
-        assert ident
     assert left_document, "keyboard trap suspected, visited: " + repr(visited)
     assert bad == [], bad
-    # every tabbable control was reached, in DOM order (no positive tabindex)
-    got = [v for v in visited]
-    exp_labels = [e for e in expected]
-    ids_expected = [e for e in exp_labels if "|" not in e]
-    ids_got = [g for g in got if g in ids_expected]
-    assert ids_got == ids_expected, (ids_expected, ids_got)
-    # the walk started on the skip link, so it is the only expected stop not in `visited`
-    assert len(visited) == len(expected) - 1, (len(visited), expected, visited)
+    # every tabbable control was reached exactly once, in DOM order (no positive tabindex): the
+    # walk started on the skip link, so it is the one expected stop that is not in `visited`.
+    assert expected[0].startswith("A|skip|"), expected[0]
+    assert visited == expected[1:], (expected, visited)
     # only the selected tab is a stop of the roving tab strip
-    assert sum(1 for g in got if g.startswith("tab-")) == 1, got
+    assert sum(1 for v in visited if v.startswith("tab-")) == 1, visited
 
 
 def test_shift_tab_reverses_and_dialog_has_no_escape_trap(ui: Any) -> None:
@@ -296,26 +305,24 @@ def test_forced_colors_status_focus_and_graph(make_page: Any) -> None:
     assert "Inconclusive" in inc_text or "INCONCLUSIVE" in inc_text.upper()
     assert inc_style == "dashed"
     assert equal_style != "dashed"
-    assert proved["w"] >= 1
+    assert proved["s"] == "solid", proved  # the proved band keeps a real (solid) border
     unknown = u.page.locator(".none.unknown").first
     assert unknown.is_visible()
     assert (
         u.page.evaluate("getComputedStyle(document.querySelector('.none.unknown')).borderTopStyle")
         == "dashed"
     )
-    assert "?" in unknown.inner_text() or "nknown" in unknown.inner_text()
-    # focus indicator survives forced colors and differs from the page background
+    assert "Unknown" in unknown.inner_text()
+    assert unknown.locator(".qmark").inner_text() == "?"  # the glyph cue, not only the colour
+    # focus indicator survives forced colors: a 2px+ outline with 3:1 against what is behind it
     u.old.focus()
     u.page.keyboard.press("Shift+Tab")
     u.page.keyboard.press("Tab")
-    ring = u.page.evaluate(
-        "(() => { const c = getComputedStyle(document.activeElement); return {s: c.outlineStyle,"
-        " w: parseFloat(c.outlineWidth), c: c.outlineColor,"
-        " bg: getComputedStyle(document.documentElement).backgroundColor}; })()"
-    )
-    assert ring["s"] != "none", ring
-    assert ring["w"] >= 2, ring
-    assert ring["c"] != ring["bg"], ring
+    ring = u.page.evaluate(FOCUS_INFO_JS)
+    assert ring is not None, ring
+    assert ring["hasOutline"], ring
+    assert ring["width"] >= 2, ring
+    assert ring["ratio"] >= 3.0, ring
     # selected tab is distinguishable without its fill colour
     sel = u.page.evaluate(
         """() => { const s = document.querySelector('[role=tab][aria-selected=true]');
@@ -326,28 +333,28 @@ def test_forced_colors_status_focus_and_graph(make_page: Any) -> None:
           bs: [a.borderBottomStyle, b.borderBottomStyle]}; }"""
     )
     assert sel["fw"][0] != sel["fw"][1] or sel["bb"][0] != sel["bb"][1], sel
-    # graph: ring fill must not equal node text colour (digits must stay readable)
+    # graph: strokes are painted (numeric readability is measured in the graph-paint test below)
     u.compare(*PAIR)
     u.tab("Automata")
     u.page.locator("#automata-h").wait_for()
     g = u.page.evaluate(
         """() => { const ring = document.querySelector('#panel-automata .gring');
-        const num = document.querySelector('#panel-automata .gnum');
         const edge = document.querySelector('#panel-automata .gedge');
-        const cr = getComputedStyle(ring), cn = getComputedStyle(num), ce = getComputedStyle(edge);
-        const cv = getComputedStyle(document.querySelector('#panel-automata .ascroll'));
-        return {ringFill: cr.fill, ringStroke: cr.stroke, numFill: cn.fill, edgeStroke: ce.stroke,
-          canvas: cv.backgroundColor}; }"""
+        const cr = getComputedStyle(ring), ce = getComputedStyle(edge);
+        return {ringStroke: cr.stroke, edgeStroke: ce.stroke}; }"""
     )
-    assert g["ringFill"] != g["numFill"], g
     assert g["edgeStroke"] not in ("none", "rgba(0, 0, 0, 0)"), g
     assert g["ringStroke"] not in ("none", "rgba(0, 0, 0, 0)"), g
 
 
 GRAPH_PAINT_JS = """() => {
-  const rgb = (s) => (s.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
+  // luminance is only meaningful for opaque colours: refuse (fail the test) on translucent paint
+  const rgb = (s) => { const n = (s.match(/[\\d.]+/g) || []).map(Number);
+    if (n.length < 3) throw new Error('not a colour: ' + s);
+    if (n.length > 3 && n[3] < 1) throw new Error('translucent colour: ' + s);
+    return n.slice(0, 3); };
   const lin = (v) => { v /= 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   const lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
   const ratio = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b));
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
