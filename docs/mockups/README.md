@@ -26,7 +26,7 @@ Trace tab); a real trace comes from the trace endpoint.
 | 2 | `\d+` vs `\d*` | COMPLETE, Expanded, added witness is the empty string chip | real |
 | 3 | `a{1,3}` vs `a{2,3}` | COMPLETE, Narrowed, removed witness `a` | real |
 | 4 | `[ab]*a[ab]{11}` vs `[ab]*a[ab]{12}` | INCONCLUSIVE, reason verbatim from the engine (DFA budget 2000 exhausted compiling the old pattern), both directions Unknown, no witness, metrics "not built" (only old NFA = 28) | real |
-| 5 | `[ab]*` vs `[abc]*` (badge "illustrative") | INCONCLUSIVE, added shows the dashed "verified example, search incomplete" chip `c`, removed Unknown | illustrative: API.md allows this shape, no real pair has been reproduced |
+| 5 | `[ab]*` vs `[abc]*` (badge "illustrative") | INCONCLUSIVE, added shows a solid chip `c` labelled "shortest example, verified, overall result inconclusive", removed Unknown | illustrative: the server can build this shape (one proved witness, other side Unknown), no real pair has been reproduced |
 | 6 | `a\|b` vs `b\|c` | COMPLETE, Changed, added `c`, removed `a` | real |
 
 Also in the menu: `(?=a)` shows the 422 view (outlined field, wavy underline, plain-English message,
@@ -34,17 +34,19 @@ input kept, shape of the diagnostic is illustrative), and "Busy server (429)" sh
 Any other typed pair shows "This mock does not know that pair", never a verdict. Any text containing
 `(?=` shows the 422 view. Export buttons only show a toast; no file is written.
 
-Scenario 5 deviation: its added direction is `complete:false` with a witness (a verified partial
-witness), not `complete:true`, so that it matches the rule that a dashed chip means "found, search
-incomplete".
+Scenario 5 shape: the added direction is `complete:true` with a proved witness and the removed
+direction is `complete:false` with no witness (Unknown). The server cannot build a witness with
+`complete:false`, so that combination is never shown. The chip is solid (the witness itself is
+verified) and labelled "shortest example, verified, overall result inconclusive".
 
 ## Semantics to review
 
-Proved, could-not-prove and partial evidence differ by shape and words, not colour alone.
+Proved, could-not-prove and verified-but-inconclusive evidence differ by shape and words, not colour alone.
 
 - Proved: solid filled band, check glyph, word "Proved".
 - Could not prove: dashed outline, hatched band, `?` glyph, reason line.
-- Partial witness: dashed chip labelled "verified example \u2014 search incomplete".
+- Witness inside an INCONCLUSIVE report: solid chip labelled "shortest example, verified, overall
+  result inconclusive"; the band stays dashed and hatched and the other direction says Unknown.
 - "None, proved" (check mark) versus "Unknown" (dashed, hatched, `?`).
 - Empty string is the chip with angle brackets around "empty string", distinct from None.
 - Added uses `+`, removed uses the minus sign. Relations: Equivalent `=`, Expanded up-triangle,

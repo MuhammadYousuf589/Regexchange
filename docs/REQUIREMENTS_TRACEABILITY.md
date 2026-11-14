@@ -13,17 +13,17 @@ Update implementation/test/evidence paths after each task, never mark done on as
 | FR-006 | P0 | CMP-01 | T05 | src/regex_change/analysis/compare.py | tests/unit/test_compare.py PASS (docs/evidence/T05.md) |
 | FR-007 | P0 | CMP-02 | T05 | src/regex_change/analysis/compare.py | tests/unit/test_compare.py PASS (docs/evidence/T05.md) |
 | FR-008 | P1 | TRACE-01 | T04 | src/regex_change/automata/trace.py | tests/unit/test_trace.py PASS (docs/evidence/T04.md) |
-| FR-009 | P1 | UI-01 | T08 | Not implemented | Not run |
+| FR-009 | P1 | UI-01 | T08 (T08c) | NOT implemented in UI: graphs and transition table arrive in T08c (the API already returns bounded graph JSON, T05) | Not run |
 | FR-010 | P1 | EXPORT-01 | T06 | src/regex_change/analysis/cases.py | tests/unit/test_cases.py PASS (docs/evidence/T06.md) |
 | FR-011 | P0 | CLI-01 | T06 (serve: T07) | src/regex_change/cli.py | tests/integration/test_cli.py PASS (docs/evidence/T06.md); serve PASS locally (src/regex_change/web.py; tests/integration/test_web.py, tests/qa/test_t07_web_acceptance.py; docs/evidence/T07.md; shutdown exit 0 tested) |
-| FR-012 | P1 | UI-02 | T08 | Not implemented | Not run |
+| FR-012 | P1 | UI-02 | T08 | PARTIAL (T08a): src/regex_change/static/ and web.py static routes: compare, verdict, Differences, Metrics, report and cases export, dialect sheet. Trace and graphs NOT built (T08b/T08c) | tests/browser (71), tests/ui (27) via tests/integration/test_ui_logic.py, tests/integration/test_static.py PASS locally on Chrome/Windows (docs/evidence/T08a.md); the trace/graph parts of FR-012 Not run |
 | FR-013 | P0 | LIMIT-01 | T03,T07 | analysis/budget.py (core); src/regex_change/web.py, worker.py (HTTP) | core PASS (docs/evidence/T03.md); HTTP PASS locally (docs/evidence/T07.md: 413/429/408, 5 s worker timeout => INCONCLUSIVE, header timeout) |
 | FR-014 | P1 | API-01 | T05,T07 | analysis/report.py (schema); src/regex_change/web.py (HTTP) | schema PASS (docs/evidence/T05.md); HTTP PASS locally (docs/evidence/T07.md; tests/qa/test_t07_web_acceptance.py, CLI byte parity) |
 | NFR-001 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-002 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-003 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-004 | P1 | CI matrix | T01,T09 | pyproject.toml, .github/workflows/ci.yml | Windows/3.15 local PASS (docs/evidence/T01.md); CI NOT_RUN |
-| NFR-005 | See SRS | See testing strategy | T07 | src/regex_change/web.py, worker.py (loopback bind, Host/Origin/Sec-Fetch-Site checks, headers, bounded worker, sanitized logging) | PASS locally for HTTP surface (docs/evidence/T07.md); accepted limits ISS-015..018; UI-side safety T08 NOT_RUN |
-| NFR-006 | See SRS | See testing strategy | See plan | Not implemented | Not run |
+| NFR-005 | See SRS | See testing strategy | T07 | src/regex_change/web.py, worker.py (loopback bind, Host/Origin/Sec-Fetch-Site checks, headers, bounded worker, sanitized logging) | PASS locally for HTTP surface (docs/evidence/T07.md); accepted limits ISS-015..018; UI-side safety for the T08a screens: textContent-only rendering, no external URLs, CSP with Trusted Types verified by browser tests and security re-audit PASS (docs/evidence/T08a.md); Trace/Automata screens NOT_RUN |
+| NFR-006 | See SRS | See testing strategy | T08a (partial), T08d | PARTIAL: labels, tablist/dialog markup, skip link, keyboard compare/swap/tabs/dialogs, non-color status in the T08a screens (static/index.html, js/view/) | tests/browser/test_t08a_a11y.py PASS in Chrome 157 only (docs/evidence/T08a.md). NOT run: screen reader, axe, contrast audit, 320/768/1280 and reduced-motion verification, table fallback (T08c), other browsers |
 | NFR-007 | P1 | verify.py --application | T01,T09 | pyproject.toml, tests/test_smoke.py | Local gates PASS (docs/evidence/T01.md) |
 | NFR-008 | See SRS | See testing strategy | See plan | Not implemented | Not run |

@@ -3,14 +3,88 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>regex-change (local)</title>
+<meta name="color-scheme" content="light dark">
+<title>regex-change</title>
+<link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg">
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/app.css">
+<script src="/static/js/theme-init.js"></script>
+<script type="module" src="/static/js/app.js"></script>
 </head>
 <body>
-<main>
-<h1>regex-change</h1>
-<p>The local API is running. The web interface arrives in task T08.</p>
-<p>Until then use the command line, for example: regex-change compare --old PATTERN --new PATTERN</p>
-<p>Dialect: ascii-fullmatch-v1 (ASCII only, whole-string match; not PCRE-compatible).</p>
+<a class="skip" href="#main">Skip to the workspace</a>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand">
+      <svg id="mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <rect class="mark-box mark-old" x="2.5" y="4.5" width="15" height="15" rx="3"/>
+        <rect class="mark-box mark-new" x="10.5" y="8.5" width="15" height="15" rx="3"/>
+      </svg>
+      <span>regex-change</span>
+    </div>
+    <div class="tools">
+      <button type="button" class="badge" id="btn-dialect" aria-haspopup="dialog"><span id="badge-text">Dialect</span> <i aria-hidden="true">i</i></button>
+      <button type="button" class="btn quiet" id="btn-theme"></button>
+      <button type="button" class="btn quiet" id="btn-help" aria-haspopup="dialog" aria-label="Keyboard shortcuts"></button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+  <h1 class="sr">regex-change workspace</h1>
+  <noscript><p>regex-change needs JavaScript to run its local workspace. Nothing is sent anywhere else.</p></noscript>
+
+  <section id="stage" class="stage" aria-label="Patterns">
+    <div class="sheets">
+      <div class="sheet old" id="sheet-old">
+        <div class="lab"><label for="old"><span class="dot" aria-hidden="true"></span>Old pattern</label><span class="count" id="count-old">0/256</span></div>
+        <input id="old" type="text" maxlength="256" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="e.g. \d+" aria-describedby="count-old diag-old">
+        <div class="diag" id="diag-old" hidden></div>
+      </div>
+      <div class="sheet new" id="sheet-new">
+        <div class="lab"><label for="new"><span class="dot" aria-hidden="true"></span>New pattern</label><span class="count" id="count-new">0/256</span></div>
+        <input id="new" type="text" maxlength="256" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="e.g. \d*" aria-describedby="count-new diag-new">
+        <div class="diag" id="diag-new" hidden></div>
+      </div>
+    </div>
+    <div class="actions">
+      <div class="pop">
+        <button type="button" class="btn" id="ex-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ex-menu">Examples <span id="ex-caret"></span></button>
+        <div class="menu" id="ex-menu" role="menu" aria-label="Examples" hidden></div>
+      </div>
+      <button type="button" class="btn" id="btn-swap" aria-keyshortcuts="Alt+S"><span id="swap-ico"></span>Swap</button>
+      <span class="grow"></span>
+      <span class="stale" id="stale" hidden>Patterns changed since the last comparison. Press Compare.</span>
+      <button type="button" class="btn primary" id="btn-compare" aria-keyshortcuts="Control+Enter Meta+Enter">Compare <kbd id="mod-key">Ctrl+Enter</kbd></button>
+    </div>
+  </section>
+
+  <section id="band" class="band idle" aria-live="polite" aria-label="Verdict"></section>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="Evidence">
+    <button type="button" class="tab" role="tab" id="tab-diff" aria-controls="panel-diff" aria-selected="true" tabindex="0">Differences</button>
+    <button type="button" class="tab" role="tab" id="tab-metrics" aria-controls="panel-metrics" aria-selected="false" tabindex="-1">Metrics</button>
+  </div>
+  <div class="panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff" tabindex="0"></div>
+  <div class="panel" id="panel-metrics" role="tabpanel" aria-labelledby="tab-metrics" tabindex="0" hidden></div>
+
+  <div class="exportbar" id="exportbar">
+    <button type="button" class="btn" id="btn-report" aria-describedby="export-why">Download report JSON</button>
+    <button type="button" class="btn" id="btn-cases" aria-describedby="export-why">Download regression cases</button>
+    <p class="why" id="export-why"></p>
+  </div>
 </main>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="dlg-dialect" aria-labelledby="dlg-dialect-t">
+  <div class="dhead"><h2 id="dlg-dialect-t" tabindex="-1">Dialect and limits</h2><button type="button" class="btn quiet" data-close aria-label="Close"></button></div>
+  <div class="dbody" id="dlg-dialect-b"></div>
+</dialog>
+<dialog id="dlg-keys" aria-labelledby="dlg-keys-t">
+  <div class="dhead"><h2 id="dlg-keys-t" tabindex="-1">Keyboard shortcuts</h2><button type="button" class="btn quiet" data-close aria-label="Close"></button></div>
+  <div class="dbody" id="dlg-keys-b"></div>
+</dialog>
 </body>
 </html>

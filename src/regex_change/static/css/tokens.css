@@ -1,0 +1,64 @@
+/* Design tokens: "Tracing paper" (docs/UI_UX_BLUEPRINT.md section 8). */
+:root {
+  --paper: #f5f0e6;
+  --surface: #fbf8f1;
+  --ink: #1a1916;
+  --g1: #4a463e;
+  --g2: #6b665b;
+  --edge: #857f71;
+  --rule: #d6cfbf;
+  --hatch: rgba(26, 25, 22, 0.12);
+  --hover: rgba(26, 25, 22, 0.06);
+  --old: #3b3fa5;
+  --new: #b0341b;
+  --added: #0a6a55;
+  --removed: #9c3d0b;
+  --danger: #b3261e;
+  --focus: #1f5fd6;
+  --shadow: 0 1px 0 var(--rule), 0 14px 28px -14px rgba(40, 30, 10, 0.45);
+  --t1: 120ms;
+  --t2: 180ms;
+  --t3: 240ms;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  --paper: #10151c;
+  --surface: #171d26;
+  --ink: #ece8de;
+  --g1: #c3c0b6;
+  --g2: #98a0ab;
+  --edge: #6c7684;
+  --rule: #2a323d;
+  --hatch: rgba(236, 232, 222, 0.14);
+  --hover: rgba(236, 232, 222, 0.08);
+  --old: #9ea4ff;
+  --new: #ff9172;
+  --added: #53d6ac;
+  --removed: #ffb15e;
+  --danger: #ff8f84;
+  --focus: #7db4ff;
+  --shadow: 0 1px 0 var(--rule), 0 14px 28px -14px rgba(0, 0, 0, 0.8);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #10151c;
+    --surface: #171d26;
+    --ink: #ece8de;
+    --g1: #c3c0b6;
+    --g2: #98a0ab;
+    --edge: #6c7684;
+    --rule: #2a323d;
+    --hatch: rgba(236, 232, 222, 0.14);
+    --hover: rgba(236, 232, 222, 0.08);
+    --old: #9ea4ff;
+    --new: #ff9172;
+    --added: #53d6ac;
+    --removed: #ffb15e;
+    --danger: #ff8f84;
+    --focus: #7db4ff;
+    --shadow: 0 1px 0 var(--rule), 0 14px 28px -14px rgba(0, 0, 0, 0.8);
+  }
+}

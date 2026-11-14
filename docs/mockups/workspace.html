@@ -149,7 +149,7 @@ kbd{font:.75rem var(--mono);padding:1px 6px;border:1px solid var(--edge);border-
 .chip{display:inline-flex;flex-direction:column;gap:2px;max-width:100%;padding:8px 12px;border:1.5px solid var(--ink);border-radius:6px;background:var(--surface)}
 .chip .val{font:1.0625rem var(--mono);overflow-wrap:anywhere}
 .chip .cl{font-size:.75rem;color:var(--g1)}
-.chip.partial{border-style:dashed}
+
 .chip.empty .val{font:italic 1.0625rem var(--sans)}
 .wact{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .none{display:flex;gap:10px;align-items:flex-start}
@@ -377,10 +377,10 @@ const FIX = [
     added: { complete: false, witness: null }, removed: { complete: false, witness: null },
     metrics: { nfa: [28, NB], dfa: [NB, NB], min: [NB, NB], pairs: 0, rows: [['NFA states, largest', 28, 5000], ['DFA state budget', 'exhausted', 2000, true], ['Product pairs visited', 0, 100000]] },
     traces: { '': { o: ['{0}'], n: ['{0}'], oa: false, na: false } } },
-  // Scenario 5: shape allowed by API.md (INCONCLUSIVE with a verified partial witness). No real pair reproduced.
+  // Scenario 5: constructible INCONCLUSIVE shape: one direction has a proved witness, the other is Unknown. No real pair reproduced.
   { old: '[ab]*', new: '[abc]*', status: 'INCONCLUSIVE', relation: null, graphs: false, illustrative: true,
     reason: 'the product pair budget (limit 100000) was exhausted during the search; the comparison is inconclusive and no relation is claimed',
-    added: { complete: false, witness: 'c' }, removed: { complete: false, witness: null }, metrics: null,
+    added: { complete: true, witness: 'c' }, removed: { complete: false, witness: null }, metrics: null,
     traces: {
       '':  { o: ['{0}'], n: ['{0}'], oa: true, na: true },
       'c': { o: ['{0}', '\u2205'], n: ['{0}', '{0}'], oa: false, na: true } } },
@@ -397,7 +397,7 @@ const EXAMPLES = [
   { label: '\\d+  \u2192  \\d*', res: 'Expanded, added witness is the empty string', i: 1 },
   { label: 'a{1,3}  \u2192  a{2,3}', res: 'Narrowed, removed witness "a"', i: 2 },
   { label: '[ab]*a[ab]{11}  \u2192  [ab]*a[ab]{12}', res: 'Inconclusive, no witness in either direction', i: 3 },
-  { label: '[ab]*  \u2192  [abc]*', res: 'Partial witness. ', i: 4, ill: true },
+  { label: '[ab]*  \u2192  [abc]*', res: 'Inconclusive, added "c" is proved, removed is Unknown. ', i: 4, ill: true },
   { label: 'a|b  \u2192  b|c', res: 'Changed, added "c", removed "a"', i: 5 },
 ];
 const INVALID = { old: '(?=a)', new: 'a' };
@@ -534,10 +534,10 @@ function witnessRow(kind, w) {
       h('span', {}, h('strong', { text: 'Unknown.' }), ' The search stopped before it could tell.')));
   } else {
     const empty = w.witness === '';
-    const label = w.complete ? 'shortest example, proved' + (empty ? ' · 0 characters' : '') : 'verified example — search incomplete';
+    const label = S.fix.status === 'COMPLETE' ? 'shortest example, proved' + (empty ? ' · 0 characters' : '') : 'shortest example, verified — overall result inconclusive';
     const val = h('span', { class: 'val', text: empty ? EMPTY : show(w.witness) });
     if (empty) val.setAttribute('aria-label', 'empty string');
-    body.append(h('span', { class: 'chip' + (empty ? ' empty' : '') + (w.complete ? '' : ' partial') }, val, h('span', { class: 'cl', text: label })),
+    body.append(h('span', { class: 'chip' + (empty ? ' empty' : '') + '' }, val, h('span', { class: 'cl', text: label })),
       h('div', { class: 'wact' }, btnEl('Copy', () => copyText(w.witness)), btnEl('Trace this', () => traceThis(w.witness))));
   }
   return h('div', { class: 'wrow ' + kind }, tag, body);
@@ -849,7 +849,6 @@ function buildSheets() {
   const key = h('div', { class: 'key' },
     ...kv(h('span', { class: 'seal', style: 'background:var(--ink);color:var(--paper)' }, icon('check'), 'Proved'), 'Proved', 'The search finished. The result is a proof. Shown as a solid dark band.'),
     ...kv(h('span', { class: 'seal', style: 'border:1.5px dashed var(--ink)' }, h('span', { class: 'qmark', 'aria-hidden': 'true', text: '?' }), 'Could not prove'), 'Could not prove', 'A limit was hit. Neither same nor different is claimed. Dashed, hatched band with the reason.'),
-    ...kv(h('span', { class: 'chip partial' }, h('span', { class: 'val', text: 'abbb' }), h('span', { class: 'cl', text: 'verified example — search incomplete' })), 'Partial example', 'The string really is a difference, but there may be shorter or more of them.'),
     ...kv(h('span', { class: 'none proved' }, h('span', { class: 'okmark' }, icon('check')), h('strong', { text: 'None' })), 'None, proved', 'Search finished and found no difference in that direction.'),
     ...kv(h('span', { class: 'none unknown' }, h('span', { class: 'qmark', 'aria-hidden': 'true', text: '?' }), h('strong', { text: 'Unknown' })), 'Unknown', 'Search stopped. Nothing can be said for that direction.'),
     ...kv(h('span', { class: 'chip empty' }, h('span', { class: 'val', text: EMPTY })), 'Empty string', 'The zero-length string is a real example. It is not the same as none.'));

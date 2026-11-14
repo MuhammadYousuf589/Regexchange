@@ -1,7 +1,9 @@
 # Interface contracts v1
 Status: the CLI (T06) and the loopback HTTP API (T07) are IMPLEMENTED and verified locally on Windows
-(docs/evidence/T06.md, docs/evidence/T07.md). The browser UI (T08) is NOT implemented; GET / currently
-serves only a small static placeholder page. Linux/CI runs are NOT_RUN.
+(docs/evidence/T06.md, docs/evidence/T07.md). The browser UI foundation (T08a: compare flow, verdict band,
+Differences and Metrics tabs, report/cases downloads, dialect sheet, error states) is IMPLEMENTED and
+verified locally (docs/evidence/T08a.md). The Trace tab, Automata graphs and transition table (T08b/T08c)
+and the accessibility/responsive remainder (T08d) are NOT implemented. Linux/CI runs are NOT_RUN.
 CLI:
 regex-change compare --old PATTERN --new PATTERN [--json] [--output FILE] [--force]
 regex-change trace --pattern PATTERN --input TEXT [--json]
@@ -15,7 +17,8 @@ No output overwrite absent --force. Document PowerShell and CMD argument quoting
 POST /api/compare {old:string,new:string}: ComparisonReport
 POST /api/trace {pattern:string,input:string}: status, state sequence, accepted or inconclusive
 POST /api/export {old:string,new:string}: case JSON attachment only if completed
-GET /api/dialect: dialect and limits; GET /: local UI (T08; placeholder page until then)
+GET /api/dialect: dialect and limits; GET /: local UI page (T08a); GET /static/<allowlisted file>;
+GET /favicon.ico (see "Web UI and static assets" below)
 Extra or missing fields are rejected (422). Inconclusive export returns a report with status
 INCONCLUSIVE (HTTP 200, no attachment header), not falsely labeled cases; the client checks status
 (or the Content-Disposition header) before saving.
@@ -64,11 +67,32 @@ request); body 10 s; request-head (header) 10 s from connect, or from the first 
 request on an idle keep-alive connection (slow-drip sends do not reset it; the stalled connection is
 closed); at most 16 concurrent connections; one analysis at a time; body cap 32 KiB.
 
-Response headers on every response: Content-Security-Policy (`default-src 'self'; script-src 'self';
-style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none';
-form-action 'self'`), X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer, X-Frame-Options:
-DENY, Cache-Control: no-store, Cross-Origin-Resource-Policy: same-origin. No CORS headers are ever sent.
-OpenAPI/docs pages are disabled; access log and proxy headers are off; nothing is stored.
+Response headers on every response (final set after T08a, D-069/D-070): Content-Security-Policy
+(`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self';
+font-src 'none'; worker-src 'none'; manifest-src 'none'; object-src 'none'; base-uri 'none';
+form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'`; the T07 text allowed
+`data:` images and `form-action 'self'`, both removed), X-Content-Type-Options: nosniff,
+Referrer-Policy: no-referrer, X-Frame-Options: DENY, Cache-Control: no-store,
+Cross-Origin-Resource-Policy: same-origin, Cross-Origin-Opener-Policy: same-origin. No CORS headers are
+ever sent. OpenAPI/docs pages are disabled; access log and proxy headers are off; nothing is stored.
+
+## Web UI and static assets (IMPLEMENTED in T08a; src/regex_change/web.py, src/regex_change/static/)
+- GET / returns static/index.html. GET /static/<path> serves only the files listed in
+  `web.STATIC_ASSETS` (an explicit allowlist of relative path to Content-Type: `img/favicon.svg`,
+  `css/tokens.css`, `css/app.css` and the `js/*.js` and `js/view/*.js` modules of the UI). It is not a
+  directory mapping: any other path, including traversal attempts, answers the normal sanitized 404.
+  Files are read once at startup from the installed package (pyproject package-data `static/**/*`).
+- GET /favicon.ico returns the same SVG icon (browsers request it regardless of the page's link tag;
+  before T08a it was a 404).
+- All the headers above (including the CSP) apply to static responses too. The UI loads no external
+  URL, uses no inline script or style, and the CSP requires Trusted Types, which the UI does not need
+  because it creates no script sink (text is set only through textContent).
+- The UI calls only the existing POST /api/compare, POST /api/export and GET /api/dialect. It adds no
+  endpoint and no persistence. The Trace tab would use POST /api/trace but is not built (T08b).
+- Witness display states derived from the report (see D-071): proved witness, proved none (direction
+  complete with null witness), Unknown (direction incomplete with null witness), and a proved witness
+  shown inside an INCONCLUSIVE result. The report layer rejects an incomplete direction that carries a
+  witness, so there is no "incomplete witness" state.
 
 GET /api/dialect returns `{schema_version:"1.0", dialect:"ascii-fullmatch-v1", limits:{...}}`. The
 limits keys are: pattern_length, group_depth, repeat_bound, nfa_states, dfa_states, product_pairs,

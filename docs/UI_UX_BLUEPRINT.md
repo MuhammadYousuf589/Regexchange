@@ -187,3 +187,16 @@ Each step is one writer, then independent review and QA of the frozen diff, per 
 D-A Visual direction (A recommended). D-B ISS-014 status codes. D-C Fonts: system stack vs bundled files.
 D-D Client persistence scope. D-E Browser-test tooling dependency. D-F Order: commit T07 first.
 D-G Whether to produce visual mockups (HTML or Figma) before coding.
+
+## Implementation status (added after T08a, 2026-11-14)
+The blueprint above is unchanged design text; this table records what exists. Source: docs/evidence/T08a.md.
+
+| Roadmap step | Status |
+|---|---|
+| T08a tokens, shell, theme, pattern fields, Compare flow, verdict band, error states | Implemented and verified locally (Chrome, Windows) |
+| T08b witness rows, copy, Trace tab and state strip, export downloads | Partly: Differences witness rows, copy and report/cases downloads are implemented (T08a); Trace tab and state strip PLANNED |
+| T08c Automata tab, graphs, table fallback, omitted-graph handling | PLANNED (not built) |
+| T08d accessibility and responsive pass, reduced motion, shortcut polish | PLANNED; basic labels, focus and Ctrl/Cmd+Enter and Alt+S exist, not audited |
+| T08e browser journey and static safety tests | In progress: tests/browser and tests/ui cover T08a screens only |
+| Section 11 criteria (axe-style check, 320/768/1280, contrast, reduced motion, journeys 1-6) | NOT_RUN / not met yet |
+| Mockup (docs/mockups) | Design reference only; not shipped UI |

@@ -160,3 +160,27 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   400 applies only to values it still sees separately. Accepted; no code change.
 - D-067 Accepted limitations recorded as ISS-018: slow-reader (no write timeout) and a residual 503 window of
   up to about 10 s under repeated stalled loopback connections.
+- D-068 (T08a) Static files are served by an explicit allowlist (web.STATIC_ASSETS, relative path to
+  Content-Type, read once at startup), not a directory mapping; anything else, including traversal, is 404.
+  /favicon.ico returns the same SVG (it was a 404 before). Assets ship as package-data `static/**/*`.
+- D-069 (T08a) Final CSP: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self';
+  connect-src 'self'; font-src 'none'; worker-src 'none'; manifest-src 'none'; object-src 'none';
+  base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'.
+  Tightened from T07 (data: images dropped, form-action 'self' -> 'none'). The UI creates no script sink.
+- D-070 (T08a) Cross-Origin-Opener-Policy: same-origin added to every response (with the existing CORP).
+- D-071 (T08a) Witness semantics correction: report.py forbids an incomplete direction carrying a witness,
+  so there is no "incomplete witness" state. The UI distinguishes: proved witness, proved none (complete and
+  null), Unknown (incomplete and null), and a proved witness inside an INCONCLUSIVE result. validateReport in
+  the UI enforces the same contract. A real-engine INCONCLUSIVE with a witness could not be reproduced; that
+  shape is tested synthetically only.
+- D-072 (T08a) Stale-result design: after the patterns are edited, the displayed result is labelled
+  "Previous result" and the old pattern text is shown as "Previously:"; it is not presented as the verdict for
+  the current text, and exports describe the result they actually contain (fix for review finding F1).
+- D-073 (T08a) Clipboard copy is explicit about format: escaped (visible-escape) text versus raw text, so a
+  witness with control or non-printing characters is not copied ambiguously (review finding F2).
+- D-074 (T08a) Playwright is a dev-only dependency (playwright==1.65.2, greenlet==3.5.6 in the lock; pyproject
+  dev extra playwright>=1.40) used by tests/browser. Fixtures are module-scoped because session-scoped
+  Playwright leaked an asyncio loop into the full suite.
+- D-075 (T08a) UI logic is also tested with node (tests/ui/*.test.mjs, 27 tests) through the pytest wrapper
+  tests/integration/test_ui_logic.py; a regression test (test_css_classes.py) guards the CSS defect found by eye.
+- D-076 (M1/T08a) docs/mockups is a design reference only, not the shipped UI and not evidence of behaviour.

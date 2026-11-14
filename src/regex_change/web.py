@@ -8,6 +8,8 @@ Endpoints (docs/architecture/API.md)::
                                                     else 200 with the INCONCLUSIVE report
     GET  /api/dialect                            -> {schema_version, dialect, limits}
     GET  /                                       -> local UI page (static/index.html)
+    GET  /static/<allowlisted file>              -> CSS/JS/icon of the UI (see STATIC_ASSETS)
+    GET  /favicon.ico                            -> the same SVG icon as img/favicon.svg
 
 Response bodies are the same canonical JSON text the CLI prints (``canonical_dumps``:
 sorted keys, compact, ASCII), so ``POST /api/compare`` returns exactly
@@ -74,7 +76,11 @@ Security (NFR-005, architecture "Security")
 - No CORS middleware and never an ``Access-Control-Allow-Origin`` header.
 - Every response carries a restrictive Content-Security-Policy, ``X-Content-Type-Options:
   nosniff``, ``Referrer-Policy: no-referrer``, ``X-Frame-Options: DENY`` and
-  ``Cache-Control: no-store`` and ``Cross-Origin-Resource-Policy: same-origin``.
+  ``Cache-Control: no-store``, ``Cross-Origin-Resource-Policy: same-origin`` and
+  ``Cross-Origin-Opener-Policy: same-origin``. The CSP allows only same-origin scripts,
+  styles, images and connections; fonts, workers, manifests, objects, forms and framing are
+  denied, ``data:`` images are not allowed and Trusted Types are required for script
+  sinks (the UI uses no such sink).
 - OpenAPI/docs pages are disabled (they would load third-party scripts).
 - CPU work runs in the bounded worker process (:mod:`regex_change.worker`); handlers wait
   for it in a thread so the event loop stays responsive.
@@ -130,6 +136,7 @@ __all__ = [
     "KEEP_ALIVE_SECONDS",
     "MAX_BODY_BYTES",
     "MAX_CONNECTIONS",
+    "STATIC_ASSETS",
     "CompareRequest",
     "Runner",
     "TraceRequest",
@@ -151,8 +158,10 @@ _MAX_LENGTH_DIGITS: Final = 10
 _SAFE_FETCH_SITES: Final = frozenset(("same-origin", "none"))
 EXPORT_FILENAME: Final = "regex-change-cases.json"
 CONTENT_SECURITY_POLICY: Final = (
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-    "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "connect-src 'self'; font-src 'none'; worker-src 'none'; manifest-src 'none'; "
+    "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
+    "require-trusted-types-for 'script'"
 )
 _SECURITY_HEADERS: Final = (
     (b"content-security-policy", CONTENT_SECURITY_POLICY.encode("ascii")),
@@ -161,6 +170,7 @@ _SECURITY_HEADERS: Final = (
     (b"x-frame-options", b"DENY"),
     (b"cache-control", b"no-store"),
     (b"cross-origin-resource-policy", b"same-origin"),
+    (b"cross-origin-opener-policy", b"same-origin"),
 )
 _REPLACED_HEADERS: Final = frozenset(name for name, _ in _SECURITY_HEADERS) | {
     b"access-control-allow-origin"
@@ -509,6 +519,40 @@ def _index_html() -> str:
     return resources.files("regex_change").joinpath("static/index.html").read_text("utf-8")
 
 
+#: The only files served under ``/static/`` (relative path -> Content-Type). This is an
+#: allowlist, not a directory mapping: any other path, including traversal attempts, is 404.
+STATIC_ASSETS: Final[Mapping[str, str]] = {
+    "img/favicon.svg": "image/svg+xml",
+    "css/tokens.css": "text/css",
+    "css/app.css": "text/css",
+    "js/theme-init.js": "text/javascript",
+    "js/app.js": "text/javascript",
+    "js/api.js": "text/javascript",
+    "js/dom.js": "text/javascript",
+    "js/examples.js": "text/javascript",
+    "js/format.js": "text/javascript",
+    "js/logic.js": "text/javascript",
+    "js/shared.js": "text/javascript",
+    "js/store.js": "text/javascript",
+    "js/theme.js": "text/javascript",
+    "js/view/band.js": "text/javascript",
+    "js/view/dialogs.js": "text/javascript",
+    "js/view/diff.js": "text/javascript",
+    "js/view/fields.js": "text/javascript",
+    "js/view/menu.js": "text/javascript",
+    "js/view/metrics.js": "text/javascript",
+    "js/view/tabs.js": "text/javascript",
+    "js/view/toast.js": "text/javascript",
+}
+
+
+def _read_static(relative: str) -> bytes:
+    node = resources.files("regex_change").joinpath("static")
+    for part in relative.split("/"):
+        node = node.joinpath(part)
+    return node.read_bytes()
+
+
 def _dialect_payload() -> dict[str, object]:
     limits = report_limits()
     limits.update(
@@ -561,6 +605,25 @@ def create_app(port: int) -> ASGIApp:
     @api.get("/")
     async def index_page() -> Response:
         return HTMLResponse(index)
+
+    def add_static(relative: str, media_type: str) -> None:
+        body = _read_static(relative)  # read once at startup; nothing is read per request
+
+        async def static_asset() -> Response:
+            return Response(content=body, media_type=media_type)
+
+        api.get(f"/static/{relative}")(static_asset)
+
+    for relative, media_type in STATIC_ASSETS.items():
+        add_static(relative, media_type)
+
+    # Browsers ask for /favicon.ico regardless of the <link rel="icon">; answer with the
+    # same SVG (200, no redirect) so the console shows no 404.
+    favicon = _read_static("img/favicon.svg")
+
+    @api.get("/favicon.ico")
+    async def favicon_ico() -> Response:
+        return Response(content=favicon, media_type="image/svg+xml")
 
     @api.get("/api/dialect")
     async def dialect_info() -> Response:

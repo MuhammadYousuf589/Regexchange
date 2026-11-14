@@ -61,6 +61,7 @@ SECURITY_HEADERS = {
     "x-frame-options": "DENY",
     "cache-control": "no-store",
     "cross-origin-resource-policy": "same-origin",
+    "cross-origin-opener-policy": "same-origin",
 }
 ERROR_KEYS = {"status", "message"}
 
@@ -273,13 +274,13 @@ def test_dialect_lists_limits(client: TestClient) -> None:
     assert limits["case_input_length"] == 4096
 
 
-def test_index_page_placeholder(client: TestClient) -> None:
+def test_index_page_is_the_workspace(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     assert_secure(response)
-    assert "T08" in response.text
-    assert "<script" not in response.text
+    assert "regex-change workspace" in response.text
+    assert "<script>" not in response.text  # only external scripts (CSP script-src 'self')
 
 
 def test_html_looking_input_is_json_data_only(client: TestClient) -> None:
