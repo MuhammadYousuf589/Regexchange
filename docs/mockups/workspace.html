@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>regex-change workspace (design mock M1)</title>
+<style>
+/* ===== Tokens: "Tracing paper" (blueprint section 8). AA contrast checked by hand, see README. ===== */
+:root{
+  --paper:#f5f0e6; --surface:#fbf8f1; --ink:#1a1916;
+  --g1:#4a463e; --g2:#6b665b; --edge:#857f71; --rule:#d6cfbf; --hatch:rgba(26,25,22,.12); --hover:rgba(26,25,22,.06);
+  --old:#3b3fa5; --new:#b0341b; --added:#0a6a55; --removed:#9c3d0b; --danger:#b3261e; --focus:#1f5fd6;
+  --shadow:0 1px 0 var(--rule),0 14px 28px -14px rgba(40,30,10,.45);
+  --t1:120ms; --t2:180ms; --t3:240ms;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+:root[data-theme="dark"]{
+  --paper:#10151c; --surface:#171d26; --ink:#ece8de;
+  --g1:#c3c0b6; --g2:#98a0ab; --edge:#6c7684; --rule:#2a323d; --hatch:rgba(236,232,222,.14); --hover:rgba(236,232,222,.08);
+  --old:#9ea4ff; --new:#ff9172; --added:#53d6ac; --removed:#ffb15e; --danger:#ff8f84; --focus:#7db4ff;
+  --shadow:0 1px 0 var(--rule),0 14px 28px -14px rgba(0,0,0,.8);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#10151c; --surface:#171d26; --ink:#ece8de;
+    --g1:#c3c0b6; --g2:#98a0ab; --edge:#6c7684; --rule:#2a323d; --hatch:rgba(236,232,222,.14); --hover:rgba(236,232,222,.08);
+    --old:#9ea4ff; --new:#ff9172; --added:#53d6ac; --removed:#ffb15e; --danger:#ff8f84; --focus:#7db4ff;
+    --shadow:0 1px 0 var(--rule),0 14px 28px -14px rgba(0,0,0,.8);
+  }
+}
+
+/* ===== Base ===== */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{font:16px/1.5 var(--sans);background:var(--paper);color:var(--ink);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh}
+h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;z-index:50;background:var(--ink);color:var(--paper);padding:12px 16px;border-radius:6px;text-decoration:none}
+.skip:focus{top:12px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+@media (min-width:720px){.wrap{padding:0 32px}}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.ico .fill{fill:currentColor}
+kbd{font:.75rem var(--mono);padding:1px 6px;border:1px solid var(--edge);border-radius:4px;background:var(--surface);color:var(--ink)}
+
+/* ===== Header ===== */
+.top{border-bottom:1px solid var(--rule)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding-top:8px;padding-bottom:8px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em}
+.brand svg{width:28px;height:28px}
+.tools{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;margin-left:auto}
+.badge{font:.75rem var(--mono);border:1px solid var(--edge);border-radius:999px;padding:0 10px;min-height:44px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:transparent;color:var(--ink);cursor:pointer}
+.badge:hover{background:var(--hover)}
+.badge i{font:italic 700 .75rem var(--sans);width:18px;height:18px;display:inline-grid;place-items:center;border:1.5px solid currentColor;border-radius:50%}
+.mockbar{border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--g2);padding:6px 0}
+
+/* ===== Buttons ===== */
+.btn{font:inherit;font-size:.9375rem;min-height:44px;min-width:44px;padding:0 16px;border-radius:6px;border:1px solid var(--edge);background:transparent;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:background var(--t1) ease-out}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}
+.btn.primary:hover{background:var(--g1)}
+.btn.primary kbd{background:transparent;color:var(--paper);border-color:currentColor}
+.btn.quiet{border-color:transparent}
+.btn[aria-pressed="true"]{background:var(--hover);border-color:var(--ink)}
+.btn.tog{padding:0 12px;font-size:.875rem;background:var(--surface)}
+.btn.tog:hover{background:var(--hover)}
+.btn.tog[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn[aria-disabled="true"]{color:var(--g2);border:1px dashed var(--edge);background:transparent;cursor:not-allowed}
+.btn.primary[aria-disabled="true"]{background:transparent}
+
+/* ===== Input stage (two sheets) ===== */
+.stage{margin-top:32px}
+.sheets{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.sheet{--c:var(--old);position:relative;isolation:isolate;background:var(--surface);border:1px solid var(--edge);border-top:3px solid var(--c);border-radius:6px;padding:12px 14px 8px;transition:box-shadow var(--t3) ease-out}
+.sheet.new{--c:var(--new)}
+.sheet.bad{border-color:var(--danger);border-top-color:var(--danger);border-width:2px}
+.overlaid .sheet.old{box-shadow:4px 4px 0 0 var(--paper),4px 4px 0 1px var(--c)}
+.overlaid .sheet.new{box-shadow:-4px 4px 0 0 var(--paper),-4px 4px 0 1px var(--c)}
+.lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lab label{font-size:.75rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--c);display:inline-flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
+.count{font-size:.75rem;color:var(--g2);font-variant-numeric:tabular-nums}
+.count.near{color:var(--removed);font-weight:700}
+.sheet input{width:100%;min-height:44px;margin-top:4px;padding:8px 0;border:0;border-bottom:1px solid var(--rule);background:transparent;color:var(--ink);font:1.0625rem var(--mono);letter-spacing:.01em}
+.sheet input::placeholder{color:var(--g2)}
+.diag{margin:8px 0 4px}
+.echo{font:.9375rem var(--mono);color:var(--g1);overflow-wrap:anywhere}
+.echo mark{background:transparent;color:var(--ink);text-decoration:underline wavy var(--danger) 2px;text-underline-offset:4px}
+.msg{display:flex;gap:8px;margin-top:4px;font-size:.875rem;color:var(--danger);font-weight:500}
+.bang{flex:none;width:20px;height:20px;border:1.5px solid currentColor;border-radius:50%;display:inline-grid;place-items:center;font-weight:800;font-size:.75rem}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.actions .grow{flex:1 1 auto;min-width:0}
+.stale{font-size:.8125rem;color:var(--g1);padding:0 4px}
+.pop{position:relative}
+.menu{position:absolute;z-index:20;left:0;top:calc(100% + 6px);width:min(360px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--edge);border-radius:8px;box-shadow:var(--shadow);padding:6px}
+.menu hr{border:0;border-top:1px solid var(--rule);margin:6px 0}
+.mi{display:flex;flex-direction:column;align-items:flex-start;gap:0;width:100%;text-align:left;min-height:44px;padding:6px 10px;border:0;border-radius:6px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.mi:hover,.mi:focus-visible{background:var(--hover)}
+.mi .pat{font:.875rem var(--mono);overflow-wrap:anywhere}
+.mi .res{font-size:.75rem;color:var(--g2)}
+
+/* ===== Verdict band ===== */
+.band{margin-top:32px;border-radius:10px;padding:20px 24px;border:1px solid var(--rule)}
+.bandgrid{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+.bandgrid.solo{grid-template-columns:1fr}
+.relglyph{width:56px;height:56px;border:2px solid currentColor;border-radius:12px;display:grid;place-items:center;font-size:1.75rem;font-weight:600;line-height:1}
+.kicker{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:.8125rem}
+.word{font-size:1.75rem;font-weight:650;letter-spacing:-.02em;line-height:1.2;margin-top:6px}
+.line{margin-top:4px;max-width:60ch}
+.facts{margin-top:10px;font-size:.8125rem}
+.seal{display:inline-flex;align-items:center;gap:6px;padding:2px 12px 2px 8px;border-radius:999px;font-weight:700;letter-spacing:.02em;font-size:.8125rem}
+.band.idle .word,.band.mockonly .word,.band.invalid .word,.band.loading .word{font-size:1.25rem}
+.band.proved{background:var(--ink);color:var(--paper);border-color:var(--ink);box-shadow:var(--shadow)}
+.band.proved .seal{background:var(--paper);color:var(--ink)}
+.band.unproven{border:2px dashed var(--ink);background:repeating-linear-gradient(135deg,transparent 0 9px,var(--hatch) 9px 10px)}
+.band.unproven .seal{border:1.5px dashed var(--ink);background:var(--paper)}
+.band.unproven .relglyph{border-style:dashed;border-radius:50%;background:var(--paper)}
+.band.unproven .reason{margin-top:10px;display:inline-block;padding:4px 10px;background:var(--paper);border:1px dashed var(--ink);border-radius:6px;font-size:.875rem}
+.band.invalid{border:2px solid var(--danger)}
+.band.invalid .relglyph{color:var(--danger);border-radius:50%}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.spin{width:22px;height:22px;border:3px solid var(--rule);border-top-color:var(--ink);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ===== Tabs ===== */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin-top:32px}
+.tab{font:inherit;min-height:44px;padding:0 16px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--g1);cursor:pointer}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:650}
+.panel{padding:24px 0}
+.ill{display:inline-block;font:700 .6875rem var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:1px 8px;margin-left:6px;border:1px dashed currentColor;border-radius:999px}
+.illus{margin-top:8px;font-size:.8125rem}
+.illus .ill{margin-left:0}
+.lede{color:var(--g1);margin-bottom:12px;max-width:64ch}
+.empty{color:var(--g1);border:1px dashed var(--edge);border-radius:8px;padding:16px;max-width:64ch}
+
+/* ===== Differences ===== */
+.wrow{display:grid;grid-template-columns:210px 1fr;gap:16px;padding:16px 0;border-top:1px solid var(--rule)}
+.wtag{display:flex;gap:12px;align-items:center}
+.wtag .wdef{display:block;font-size:.8125rem;color:var(--g1)}
+.wrow.added .wtag{color:var(--added)}
+.wrow.removed .wtag{color:var(--removed)}
+.wtag strong{color:var(--ink)}
+.wglyph{width:36px;height:36px;border:2px solid currentColor;border-radius:50%;display:inline-grid;place-items:center;font-size:1.375rem;font-weight:700;line-height:1;flex:none}
+.chip{display:inline-flex;flex-direction:column;gap:2px;max-width:100%;padding:8px 12px;border:1.5px solid var(--ink);border-radius:6px;background:var(--surface)}
+.chip .val{font:1.0625rem var(--mono);overflow-wrap:anywhere}
+.chip .cl{font-size:.75rem;color:var(--g1)}
+.chip.partial{border-style:dashed}
+.chip.empty .val{font:italic 1.0625rem var(--sans)}
+.wact{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.none{display:flex;gap:10px;align-items:flex-start}
+.okmark{flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--paper);display:inline-grid;place-items:center}
+.okmark .ico{width:14px;height:14px;stroke-width:2.5}
+.qmark{flex:none;width:24px;height:24px;border:1.5px dashed currentColor;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;font-size:.875rem}
+.none.unknown{border:1px dashed var(--ink);border-radius:6px;padding:8px 12px;background:repeating-linear-gradient(135deg,transparent 0 9px,var(--hatch) 9px 10px)}
+
+/* ===== Trace ===== */
+.tform{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.tform .fld{flex:1 1 260px}
+.tform label{display:block;font-size:.8125rem;color:var(--g1);margin-bottom:4px}
+.tform input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--edge);border-radius:6px;background:var(--surface);color:var(--ink);font:1.0625rem var(--mono)}
+.suggest{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px;font-size:.8125rem;color:var(--g1)}
+.suggest .btn{min-height:44px;padding:0 12px;font:.875rem var(--mono)}
+.sidelabel{display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin:20px 0 8px}
+.sidelabel.old{color:var(--old)} .sidelabel.new{color:var(--new)}
+.strip{list-style:none;margin:0;padding:0 0 6px;display:flex;overflow-x:auto;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.strip li{flex:none;min-width:76px;padding:8px 12px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:2px}
+.strip .ch{font:.75rem var(--mono);color:var(--g2)}
+.strip .st{font:.9375rem var(--mono)}
+.strip .st.dead{color:var(--g2)}
+.strip li.final{border-right:0;font-weight:650}
+.strip li.final.no .st{text-decoration:line-through;text-decoration-thickness:1px}
+.sum{margin-top:16px;font-weight:600}
+.note{margin-top:12px;color:var(--g1)}
+
+/* ===== Automata ===== */
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;padding:2px;background:var(--surface)}
+.seg .btn{border-color:transparent;border-radius:6px}
+.seg .btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.graphs{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:16px}
+.gfig{margin:0;min-width:0}
+.gfig figcaption{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.gfig .sidelabel{margin:0}
+.gmeta{font-size:.8125rem;color:var(--g1)}
+.graph{width:100%;height:auto;max-width:420px;display:block;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.graph .node{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.graph .ring{fill:none;stroke:var(--ink);stroke-width:1.5}
+.graph .edge{stroke:var(--ink);stroke-width:1.25;fill:none}
+.graph .arrow{fill:var(--ink)}
+.graph text{font:12px var(--mono);fill:var(--ink)}
+.graph .elab{font-size:11px;fill:var(--g1);paint-order:stroke;stroke:var(--paper);stroke-width:3px}
+.graph .sink{opacity:.6}
+.graph .sink .node{stroke-dasharray:3 2}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.875rem}
+caption{text-align:left;font-size:.8125rem;color:var(--g1);padding-bottom:6px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:650}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td code,.mono{font-family:var(--mono)}
+.bar2{display:block;height:6px;background:var(--rule);border-radius:3px;min-width:80px;overflow:hidden}
+.bar2 span{display:block;height:100%;background:var(--ink)}
+.hit{font-weight:700;color:var(--removed)}
+
+/* ===== Export bar ===== */
+.exportbar{margin-top:8px;padding:16px 0 48px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.exportbar .why{flex:1 1 280px;font-size:.8125rem;color:var(--g1)}
+
+/* ===== Dialogs and toasts ===== */
+dialog{padding:0;border:1px solid var(--edge);border-radius:12px;background:var(--paper);color:var(--ink);width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 32px);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(10,10,10,.55)}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 12px 12px 24px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--paper)}
+.dhead h2{font-size:1.25rem;letter-spacing:-.01em}
+.dhead h2:focus{outline:none}
+.dbody{padding:16px 24px 24px}
+.dbody h3{font-size:.75rem;letter-spacing:.09em;text-transform:uppercase;color:var(--g1);margin:24px 0 8px}
+.dbody p{max-width:60ch}
+.key{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center}
+.toasts{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;width:min(480px,calc(100vw - 24px))}
+.toast{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--paper);padding:10px 12px 10px 16px;border-radius:10px;box-shadow:var(--shadow)}
+.toast p{flex:1 1 200px}
+.toast .btn{color:var(--paper);border-color:var(--paper)}
+.toast .btn:hover{background:rgba(128,128,128,.3)}
+.toast .btn:focus-visible{outline-color:var(--paper)}
+
+/* ===== Responsive ===== */
+@media (max-width:719px){
+  .lbl{display:none}
+  #btn-theme,#btn-help{padding:0}
+  .sheets{grid-template-columns:1fr;gap:20px}
+  .band{padding:16px}
+  .bandgrid{grid-template-columns:1fr;gap:12px}
+  .word{font-size:1.5rem}
+  .tabs{display:grid;grid-template-columns:1.6fr 1fr 1.3fr 1.1fr;gap:0;border:1px solid var(--edge);border-radius:8px;padding:2px;background:var(--surface)}
+  .tab{border-bottom:0;margin:0;padding:0 2px;font-size:.75rem;border-radius:6px}
+  .tab[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+  .wrow{grid-template-columns:1fr;gap:12px}
+  .graphs{grid-template-columns:1fr}
+  .actions .btn.primary{flex:1 1 100%}
+  .actions .grow{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the workspace</a>
+
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand">
+      <svg id="mark" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <rect x="2.5" y="4.5" width="15" height="15" rx="3" fill="none" stroke="var(--old)" stroke-width="1.75"/>
+        <rect x="10.5" y="8.5" width="15" height="15" rx="3" fill="none" stroke="var(--new)" stroke-width="1.75"/>
+      </svg>
+      <span>regex-change</span>
+    </div>
+    <div class="tools">
+      <button type="button" class="badge" id="btn-dialect" aria-haspopup="dialog" aria-label="Dialect and limits: ascii-fullmatch-v1">ascii-fullmatch-v1 <i aria-hidden="true">i</i></button>
+      <button type="button" class="btn quiet" id="btn-theme"></button>
+      <button type="button" class="btn quiet" id="btn-help" aria-haspopup="dialog" aria-label="Keyboard shortcuts"></button>
+    </div>
+  </div>
+</header>
+<div class="mockbar"><div class="wrap">Design mock M1: every result comes from a small fixed table. No pattern is analysed and nothing leaves this page.</div></div>
+
+<main id="main" class="wrap" tabindex="-1">
+  <h1 class="sr">regex-change workspace</h1>
+
+  <section id="stage" class="stage" aria-label="Patterns">
+    <div class="sheets">
+      <div class="sheet old">
+        <div class="lab"><label for="old"><span class="dot" aria-hidden="true"></span>Old pattern</label><span class="count" id="count-old">0/256</span></div>
+        <input id="old" type="text" maxlength="256" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="the pattern you had" aria-describedby="count-old diag-old">
+        <div class="diag" id="diag-old" hidden></div>
+      </div>
+      <div class="sheet new">
+        <div class="lab"><label for="new"><span class="dot" aria-hidden="true"></span>New pattern</label><span class="count" id="count-new">0/256</span></div>
+        <input id="new" type="text" maxlength="256" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="the pattern you changed it to" aria-describedby="count-new diag-new">
+        <div class="diag" id="diag-new" hidden></div>
+      </div>
+    </div>
+    <div class="actions">
+      <div class="pop">
+        <button type="button" class="btn" id="ex-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ex-menu">Examples <span id="ex-caret"></span></button>
+        <div class="menu" id="ex-menu" role="menu" aria-label="Examples" hidden></div>
+      </div>
+      <button type="button" class="btn" id="btn-swap" aria-keyshortcuts="Alt+S"><span id="swap-ico"></span>Swap</button>
+      <span class="grow"></span>
+      <span class="stale" id="stale" hidden>Patterns changed since the last comparison. Press Compare.</span>
+      <button type="button" class="btn primary" id="btn-compare" aria-keyshortcuts="Control+Enter Meta+Enter">Compare <kbd id="mod-key">Ctrl+Enter</kbd></button>
+    </div>
+  </section>
+
+  <section id="band" class="band idle" aria-live="polite" aria-atomic="true" aria-label="Verdict"></section>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="Evidence"></div>
+  <div class="panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff" tabindex="0"></div>
+  <div class="panel" id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" tabindex="0" hidden></div>
+  <div class="panel" id="panel-auto" role="tabpanel" aria-labelledby="tab-auto" tabindex="0" hidden></div>
+  <div class="panel" id="panel-metrics" role="tabpanel" aria-labelledby="tab-metrics" tabindex="0" hidden></div>
+
+  <div class="exportbar" id="exportbar">
+    <button type="button" class="btn" id="btn-report" aria-describedby="export-why">Download report JSON</button>
+    <button type="button" class="btn" id="btn-cases" aria-describedby="export-why">Download regression cases</button>
+    <p class="why" id="export-why"></p>
+  </div>
+</main>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="dlg-dialect" aria-labelledby="dlg-dialect-t">
+  <div class="dhead"><h2 id="dlg-dialect-t" tabindex="-1">Dialect and limits</h2><button type="button" class="btn quiet" data-close aria-label="Close"></button></div>
+  <div class="dbody" id="dlg-dialect-b"></div>
+</dialog>
+<dialog id="dlg-keys" aria-labelledby="dlg-keys-t">
+  <div class="dhead"><h2 id="dlg-keys-t" tabindex="-1">Keyboard shortcuts</h2><button type="button" class="btn quiet" data-close aria-label="Close"></button></div>
+  <div class="dbody" id="dlg-keys-b"></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   MOCK DATA. Everything below is a hard-coded fixture table.
+   There is NO regex engine here, no eval, and no pattern is analysed.
+   Field names mirror ComparisonReport in docs/architecture/API.md.
+   Numbers in "metrics" and "traces" are illustrative, not computed.
+   ===================================================================== */
+const LIMITS = [
+  ['Pattern length', '256 characters'], ['Group depth', '32'], ['Repeat bound', '100'],
+  ['NFA states', '5000'], ['DFA states', '2000'], ['Product pairs', '100000'],
+  ['Algorithm time', '2 s'], ['Worker wall clock', '5 s'], ['Request body', '32 KiB'],
+  ['Trace input', '4096 characters'], ['Drawn graph', '150 states / 1000 edges'],
+];
+const REL = {
+  equivalent:   { word: 'Equivalent',   glyph: '=', line: 'Both patterns accept exactly the same strings.' },
+  expanded:     { word: 'Expanded',     glyph: '▲', line: 'The new pattern accepts everything the old one did, and more.' },
+  narrowed:     { word: 'Narrowed',     glyph: '▼', line: 'The new pattern accepts less: some strings the old one accepted are now rejected.' },
+  changed:      { word: 'Changed',      glyph: '◆', line: 'Each pattern accepts strings the other one rejects.' },
+  inconclusive: { word: 'Inconclusive', glyph: '?', line: 'Neither "same" nor "different" can be claimed from this search.' },
+};
+const NB = null; // null means "not built" in the report
+const ILLUS = 'Illustrative report shape \u2014 not a real engine result';
+const FIX = [
+  // Scenarios 1-4 and 6: status, relation, witnesses, metrics, reason and graphs are copied from real
+  // `regex-change compare --json` output. Only the trace state strips are illustrative.
+  { old: 'a|b', new: '[ab]', status: 'COMPLETE', relation: 'equivalent', reason: null, graphs: true,
+    added: { complete: true, witness: null }, removed: { complete: true, witness: null },
+    metrics: { nfa: [6, 2], dfa: [4, 3], min: [3, 3], pairs: 2, rows: [['NFA states, largest', 6, 5000], ['DFA states, largest', 4, 2000], ['Product pairs visited', 2, 100000]] },
+    traces: {
+      '':   { o: ['{0}'], n: ['{0}'], oa: false, na: false },
+      'a':  { o: ['{0}', '{5}'], n: ['{0}', '{1}'], oa: true, na: true },
+      'ab': { o: ['{0}', '{5}', '\u2205'], n: ['{0}', '{1}', '\u2205'], oa: false, na: false } } },
+  { old: '\\d+', new: '\\d*', status: 'COMPLETE', relation: 'expanded', reason: null, graphs: false,
+    added: { complete: true, witness: '' }, removed: { complete: true, witness: null },
+    metrics: { nfa: [6, 4], dfa: [4, 3], min: [3, 2], pairs: 2, rows: [['NFA states, largest', 6, 5000], ['DFA states, largest', 4, 2000], ['Product pairs visited', 2, 100000]] },
+    traces: {
+      '':  { o: ['{0}'], n: ['{0}'], oa: false, na: true },
+      '7': { o: ['{0}', '{1}'], n: ['{0}', '{0}'], oa: true, na: true },
+      'x': { o: ['{0}', '\u2205'], n: ['{0}', '\u2205'], oa: false, na: false } } },
+  { old: 'a{1,3}', new: 'a{2,3}', status: 'COMPLETE', relation: 'narrowed', reason: null, graphs: false,
+    added: { complete: true, witness: null }, removed: { complete: true, witness: 'a' },
+    metrics: { nfa: [8, 8], dfa: [5, 5], min: [5, 5], pairs: 4, rows: [['NFA states, largest', 8, 5000], ['DFA states, largest', 5, 2000], ['Product pairs visited', 4, 100000]] },
+    traces: {
+      'a':    { o: ['{0}', '{1}'], n: ['{0}', '{1}'], oa: true, na: false },
+      'aa':   { o: ['{0}', '{1}', '{2}'], n: ['{0}', '{1}', '{2}'], oa: true, na: true },
+      'aaaa': { o: ['{0}', '{1}', '{2}', '{3}', '\u2205'], n: ['{0}', '{1}', '{2}', '{3}', '\u2205'], oa: false, na: false } } },
+  { old: '[ab]*a[ab]{11}', new: '[ab]*a[ab]{12}', status: 'INCONCLUSIVE', relation: null, graphs: false,
+    reason: 'the DFA state budget (limit 2000) was exhausted during compilation of the old pattern; the comparison is inconclusive and no relation is claimed',
+    added: { complete: false, witness: null }, removed: { complete: false, witness: null },
+    metrics: { nfa: [28, NB], dfa: [NB, NB], min: [NB, NB], pairs: 0, rows: [['NFA states, largest', 28, 5000], ['DFA state budget', 'exhausted', 2000, true], ['Product pairs visited', 0, 100000]] },
+    traces: { '': { o: ['{0}'], n: ['{0}'], oa: false, na: false } } },
+  // Scenario 5: shape allowed by API.md (INCONCLUSIVE with a verified partial witness). No real pair reproduced.
+  { old: '[ab]*', new: '[abc]*', status: 'INCONCLUSIVE', relation: null, graphs: false, illustrative: true,
+    reason: 'the product pair budget (limit 100000) was exhausted during the search; the comparison is inconclusive and no relation is claimed',
+    added: { complete: false, witness: 'c' }, removed: { complete: false, witness: null }, metrics: null,
+    traces: {
+      '':  { o: ['{0}'], n: ['{0}'], oa: true, na: true },
+      'c': { o: ['{0}', '\u2205'], n: ['{0}', '{0}'], oa: false, na: true } } },
+  { old: 'a|b', new: 'b|c', status: 'COMPLETE', relation: 'changed', reason: null, graphs: false,
+    added: { complete: true, witness: 'c' }, removed: { complete: true, witness: 'a' },
+    metrics: { nfa: [6, 6], dfa: [4, 4], min: [3, 3], pairs: 4, rows: [['NFA states, largest', 6, 5000], ['DFA states, largest', 4, 2000], ['Product pairs visited', 4, 100000]] },
+    traces: {
+      'a': { o: ['{0}', '{5}'], n: ['{0}', '\u2205'], oa: true, na: false },
+      'b': { o: ['{0}', '{5}'], n: ['{0}', '{5}'], oa: true, na: true },
+      'c': { o: ['{0}', '\u2205'], n: ['{0}', '{5}'], oa: false, na: true } } },
+];
+const EXAMPLES = [
+  { label: 'a|b  \u2192  [ab]', res: 'Equivalent', i: 0 },
+  { label: '\\d+  \u2192  \\d*', res: 'Expanded, added witness is the empty string', i: 1 },
+  { label: 'a{1,3}  \u2192  a{2,3}', res: 'Narrowed, removed witness "a"', i: 2 },
+  { label: '[ab]*a[ab]{11}  \u2192  [ab]*a[ab]{12}', res: 'Inconclusive, no witness in either direction', i: 3 },
+  { label: '[ab]*  \u2192  [abc]*', res: 'Partial witness. ', i: 4, ill: true },
+  { label: 'a|b  \u2192  b|c', res: 'Changed, added "c", removed "a"', i: 5 },
+];
+const INVALID = { old: '(?=a)', new: 'a' };
+const GR = { // hand-drawn layouts of the real graphs of `a|b` vs `[ab]` (state numbers and labels as in the report)
+  nfa: {
+    old: { w: 290, h: 150, nodes: [['0', 44, 75, 's'], ['1', 115, 38], ['2', 190, 38], ['3', 115, 112], ['4', 190, 112], ['5', 262, 75, 'a']],
+      edges: [['0', '1', '\u03B5'], ['1', '2', 'a'], ['2', '5', '\u03B5'], ['0', '3', '\u03B5'], ['3', '4', 'b'], ['4', '5', '\u03B5']] },
+    new: { w: 290, h: 150, nodes: [['0', 60, 75, 's'], ['1', 220, 75, 'a']], edges: [['0', '1', '[ab]']] } },
+  dfa: {
+    old: { w: 290, h: 130, nodes: [['0', 44, 60, 's'], ['2', 150, 25, 'a'], ['3', 150, 95, 'a'], ['1', 250, 60, 'x']],
+      edges: [['0', '1', '[^ab]'], ['0', '2', 'a'], ['0', '3', 'b'], ['2', '1', 'any'], ['3', '1', 'any'], ['1', '1', 'any']] },
+    new: { w: 290, h: 130, nodes: [['0', 44, 60, 's'], ['2', 150, 25, 'a'], ['1', 250, 60, 'x']],
+      edges: [['0', '1', '[^ab]'], ['0', '2', '[ab]'], ['2', '1', 'any'], ['1', '1', 'any']] } },
+};
+GR.min = { old: GR.dfa.new, new: GR.dfa.new };
+const STAGE = { nfa: 'NFA', dfa: 'DFA', min: 'Minimized DFA' };
+
+/* =====================================================================
+   Tiny DOM helpers. Dynamic data only ever goes through textContent
+   or Node.append(string): never markup strings. (Seed pattern for T08.)
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const NS = $('mark').namespaceURI; // SVG namespace, read from the inline mark
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === 'text') e.textContent = v; else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v); }
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+function sv(tag, attrs, ...kids) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (k === 'text') e.textContent = v; else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v); }
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+const ICONS = {
+  check: [['path', { d: 'M4 12.5l5 5L20 6.5' }]],
+  caret: [['path', { d: 'M6 9l6 6 6-6' }]],
+  close: [['path', { d: 'M6 6l12 12M18 6L6 18' }]],
+  table: [['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }], ['path', { d: 'M3 10h18M3 15h18M10 4v16' }]],
+  swap: [['path', { d: 'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7' }]],
+  sun: [['circle', { cx: 12, cy: 12, r: 4 }], ['path', { d: 'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1' }]],
+  moon: [['path', { d: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z' }]],
+  half: [['circle', { cx: 12, cy: 12, r: 8 }], ['path', { d: 'M12 4a8 8 0 0 1 0 16z', class: 'fill' }]],
+  keys: [['rect', { x: 2, y: 6, width: 20, height: 12, rx: 2 }], ['path', { d: 'M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10' }]],
+};
+function icon(name) {
+  const s = sv('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+  for (const [t, a] of ICONS[name]) s.append(sv(t, a));
+  return s;
+}
+// Show a witness so control characters and spaces stay visible.
+const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const show = (s) => Array.from(s, (c) => { const n = c.charCodeAt(0); return c === ' ' ? '␣' : n < 32 || n > 126 ? '\\x' + n.toString(16).padStart(2, '0') : c; }).join('');
+const EMPTY = '⟨empty string⟩';
+
+/* ===== State ===== */
+const narrow = window.matchMedia('(max-width:719px)').matches;
+const S = { view: 'idle', fix: null, diag: null, lastKey: null, tab: 'diff', stage: 'nfa', tables: { old: narrow, new: narrow }, traceInput: '', traceRes: null };
+const keyOf = () => $('old').value + '\u0000' + $('new').value;
+const ready = () => S.view === 'result' && S.fix;
+
+/* ===== Verdict band ===== */
+function renderBand() {
+  const b = $('band');
+  b.replaceChildren();
+  b.className = 'band';
+  b.setAttribute('aria-busy', S.view === 'loading' ? 'true' : 'false');
+  $('stage').classList.toggle('overlaid', S.view === 'result');
+  if (S.view === 'idle') {
+    b.classList.add('idle');
+    const quick = h('div', { class: 'quick' });
+    for (const i of [0, 1, 3]) quick.append(btnEl(EXAMPLES[i].label, () => loadExample(i)));
+    b.append(h('p', { class: 'kicker', text: 'No comparison yet' }),
+      h('p', { class: 'word', text: 'Lift one sheet off the other.' }),
+      h('p', { class: 'line', text: 'Type an old and a new pattern, then press Compare. regex-change proves whether the edit made the pattern accept the same, more or fewer strings, or says honestly that it could not.' }),
+      quick);
+  } else if (S.view === 'loading') {
+    b.classList.add('loading');
+    b.append(h('div', { class: 'bandgrid' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), h('p', { class: 'word', text: 'Comparing…' })));
+  } else if (S.view === 'mock') {
+    b.classList.add('idle', 'mockonly');
+    b.append(h('p', { class: 'kicker', text: 'Mock only' }),
+      h('p', { class: 'word', text: 'This mock does not know that pair.' }),
+      h('p', { class: 'line', text: 'It only knows its built-in examples and will not invent a verdict for other patterns. The real app would analyse them. Pick one from Examples.' }));
+  } else if (S.view === 'invalid') {
+    b.classList.add('invalid');
+    b.append(h('div', { class: 'bandgrid' }, h('span', { class: 'relglyph', 'aria-hidden': 'true', text: '!' }),
+      h('div', {}, h('p', { class: 'kicker', text: 'Not compared' }),
+        h('p', { class: 'word', text: 'Fix the ' + S.diag.side + ' pattern first' }),
+        h('p', { class: 'line', text: 'It uses syntax this dialect does not support (HTTP 422). What you typed is kept exactly as it was.' }))));
+  } else {
+    const f = S.fix, done = f.status === 'COMPLETE', r = REL[done ? f.relation : 'inconclusive'];
+    const seal = done
+      ? h('span', { class: 'seal' }, icon('check'), 'Proved')
+      : h('span', { class: 'seal' }, h('span', { class: 'qmark', 'aria-hidden': 'true', text: '?' }), 'Could not prove');
+    const facts = done ? 'Search complete. ' + pl(f.metrics.pairs, 'state pair') + ' visited.' : 'Search stopped early. This is not a proof in either direction.';
+    const text = h('div', {}, h('p', { class: 'kicker' }, seal, done ? 'exhaustive search finished' : 'a limit was reached'),
+      h('h2', { class: 'word', text: r.word }), h('p', { class: 'line', text: r.line }));
+    if (!done) text.append(h('p', { class: 'reason', text: 'Reason: ' + f.reason }));
+    text.append(h('p', { class: 'facts', text: facts }));
+    if (f.illustrative) text.append(h('p', { class: 'illus' }, h('span', { class: 'ill', text: 'illustrative' }), ' ' + ILLUS + '.'));
+    b.classList.add(done ? 'proved' : 'unproven');
+    b.append(h('div', { class: 'bandgrid' }, h('span', { class: 'relglyph', 'aria-hidden': 'true', text: r.glyph }), text));
+  }
+}
+function btnEl(label, fn, cls) {
+  const x = h('button', { type: 'button', class: 'btn ' + (cls || ''), text: label });
+  x.addEventListener('click', fn);
+  return x;
+}
+
+/* ===== Differences ===== */
+function emptyNote(msg) { return h('p', { class: 'empty', text: msg || 'Run a comparison to see this panel.' }); }
+function renderDiff() {
+  const p = $('panel-diff');
+  p.replaceChildren();
+  if (!ready()) { p.append(emptyNote()); return; }
+  const f = S.fix;
+  if (f.illustrative) p.append(h('p', { class: 'illus' }, h('span', { class: 'ill', text: 'illustrative' }), ' ' + ILLUS + '.'));
+  p.append(h('p', { class: 'lede', text: f.status === 'COMPLETE' ? 'Each direction was searched exhaustively.' : 'The search stopped early, so a missing example below is not proof that none exists.' }),
+    witnessRow('added', f.added), witnessRow('removed', f.removed));
+}
+function witnessRow(kind, w) {
+  const added = kind === 'added';
+  const tag = h('div', { class: 'wtag' }, h('span', { class: 'wglyph', 'aria-hidden': 'true', text: added ? '+' : '−' }),
+    h('div', {}, h('strong', { text: added ? 'Added' : 'Removed' }), h('span', { class: 'wdef', text: added ? 'new accepts, old rejects' : 'old accepts, new rejects' })));
+  const body = h('div', {});
+  if (w.witness === null && w.complete) {
+    body.append(h('p', { class: 'none proved' }, h('span', { class: 'okmark' }, icon('check')),
+      h('span', {}, h('strong', { text: 'None, proved.' }), ' No string differs in this direction.')));
+  } else if (w.witness === null) {
+    body.append(h('p', { class: 'none unknown' }, h('span', { class: 'qmark', 'aria-hidden': 'true', text: '?' }),
+      h('span', {}, h('strong', { text: 'Unknown.' }), ' The search stopped before it could tell.')));
+  } else {
+    const empty = w.witness === '';
+    const label = w.complete ? 'shortest example, proved' + (empty ? ' · 0 characters' : '') : 'verified example — search incomplete';
+    const val = h('span', { class: 'val', text: empty ? EMPTY : show(w.witness) });
+    if (empty) val.setAttribute('aria-label', 'empty string');
+    body.append(h('span', { class: 'chip' + (empty ? ' empty' : '') + (w.complete ? '' : ' partial') }, val, h('span', { class: 'cl', text: label })),
+      h('div', { class: 'wact' }, btnEl('Copy', () => copyText(w.witness)), btnEl('Trace this', () => traceThis(w.witness))));
+  }
+  return h('div', { class: 'wrow ' + kind }, tag, body);
+}
+function copyText(v) {
+  const done = () => toast(v === '' ? 'Copied the empty string.' : 'Copied "' + show(v) + '".');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, () => toast('Copy was blocked by the browser.'));
+  else toast('Copy is not available here.');
+}
+
+/* ===== Trace ===== */
+function renderTrace() {
+  const p = $('panel-trace');
+  p.replaceChildren();
+  if (!ready()) { p.append(emptyNote()); return; }
+  const input = h('input', { id: 'trace-in', type: 'text', maxlength: '4096', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off' });
+  input.value = S.traceInput;
+  input.addEventListener('input', () => { S.traceInput = input.value; });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); runTrace(); } });
+  p.append(h('p', { class: 'lede', text: 'Illustrative state sets: a real trace comes from the trace endpoint. The mock has traces for the inputs below.' }));
+  const suggest = h('div', { class: 'suggest' }, 'Try:');
+  for (const k of Object.keys(S.fix.traces)) {
+    const b = btnEl(k === '' ? EMPTY : show(k), () => { S.traceInput = k; input.value = k; runTrace(); }, 'quiet');
+    if (k === '') b.setAttribute('aria-label', 'empty string');
+    suggest.append(b);
+  }
+  p.append(h('div', { class: 'tform' }, h('div', { class: 'fld' }, h('label', { for: 'trace-in', text: 'Input string to trace (up to 4096 characters; leave empty for the empty string)' }), input),
+    btnEl('Run trace', runTrace, 'primary')), suggest, h('div', { id: 'trace-out' }));
+  renderTraceOut();
+}
+function runTrace() {
+  const f = S.fix;
+  if (!f) return;
+  S.traceRes = { input: S.traceInput, data: Object.prototype.hasOwnProperty.call(f.traces, S.traceInput) ? f.traces[S.traceInput] : null };
+  renderTraceOut();
+}
+function renderTraceOut() {
+  const out = $('trace-out');
+  if (!out) return;
+  out.replaceChildren();
+  const r = S.traceRes;
+  if (!r) { out.append(h('p', { class: 'note', text: 'Run a trace to see which states each pattern is in after every character.' })); return; }
+  if (!r.data) { out.append(h('p', { class: 'note', text: 'The mock has no trace data for this input. Try one of the suggested inputs above.' })); return; }
+  const d = r.data;
+  const strip = (side, name, st, acc) => {
+    const items = st.map((s, i) => h('li', {}, h('span', { class: 'ch', text: i === 0 ? 'start' : show(r.input[i - 1]) }), h('span', { class: 'st' + (s === '∅' ? ' dead' : ''), text: s })));
+    items.push(h('li', { class: 'final ' + (acc ? 'yes' : 'no') }, h('span', { class: 'ch', text: 'result' }), h('span', { class: 'st', text: acc ? '✓ accepts' : '✗ rejects' })));
+    return [h('p', { class: 'sidelabel ' + side }, h('span', { class: 'dot', 'aria-hidden': 'true' }), name),
+      h('ol', { class: 'strip', 'aria-label': name + ' state sets after each character', tabindex: '0' }, ...items)];
+  };
+  const sum = d.oa === d.na ? (d.oa ? 'Both patterns accept this string.' : 'Both patterns reject this string.')
+    : (d.oa ? 'Old accepts, new rejects: this string is one of the differences.' : 'New accepts, old rejects: this string is one of the differences.');
+  out.append(...strip('old', 'Old pattern', d.o, d.oa), ...strip('new', 'New pattern', d.n, d.na), h('p', { class: 'sum', text: sum }));
+}
+function traceThis(v) { S.traceInput = v; renderTrace(); runTrace(); selectTab('trace', true); }
+
+/* ===== Automata ===== */
+function renderAuto() {
+  const p = $('panel-auto');
+  p.replaceChildren();
+  if (!ready()) { p.append(emptyNote()); return; }
+  if (!S.fix.graphs) {
+    p.append(h('p', { class: 'empty', text: S.fix.illustrative ? 'No graphs: this scenario is an illustrative report shape.'
+      : S.fix.status === 'INCONCLUSIVE'
+      ? 'Mostly not built. In the real report the new pattern has no graphs, and the old pattern has no DFA or minimized graph (null, because the DFA budget of 2000 states ran out). Only the old NFA (28 states) exists, and this mock does not draw it.'
+      : 'Graphs omitted in this mock. Only the equivalent example (a|b vs [ab]) has hand-drawn graphs. The real app draws any automaton up to 150 states and 1000 edges and otherwise explains why it did not.' }));
+    return;
+  }
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Automaton stage' });
+  for (const k of Object.keys(STAGE)) {
+    const b = h('button', { type: 'button', class: 'btn', 'aria-pressed': String(S.stage === k), 'data-stage': k, text: STAGE[k] });
+    b.addEventListener('click', () => { S.stage = k; for (const x of seg.children) x.setAttribute('aria-pressed', String(x.dataset.stage === k)); drawGraphs(); });
+    seg.append(b);
+  }
+  p.append(seg, h('div', { class: 'graphs', id: 'graphs' }), h('p', { class: 'note', id: 'graph-note' }));
+  drawGraphs();
+}
+function drawGraphs(refocus) {
+  const box = $('graphs');
+  box.replaceChildren(graphCard('old'), graphCard('new'));
+  $('graph-note').textContent = S.stage === 'min' ? 'Both minimized graphs have the same shape: three states with the same transitions.' : '';
+  if (refocus) { const b = box.querySelector('[data-toggle="' + refocus + '"]'); if (b) b.focus(); }
+}
+function graphCard(side) {
+  const g = GR[S.stage][side], asTable = S.tables[side], name = (side === 'old' ? 'Old' : 'New') + ' pattern';
+  const meta = STAGE[S.stage] + ', ' + pl(g.nodes.length, 'state') + ', ' + pl(g.edges.length, 'transition');
+  const tog = h('button', { type: 'button', class: 'btn tog', 'aria-pressed': String(asTable), 'data-toggle': side }, icon('table'), 'Show as table');
+  tog.addEventListener('click', () => { S.tables[side] = !S.tables[side]; drawGraphs(side); });
+  const cap = h('figcaption', {}, h('span', { class: 'sidelabel ' + side }, h('span', { class: 'dot', 'aria-hidden': 'true' }), name), h('span', { class: 'gmeta', text: meta }), tog);
+  return h('figure', { class: 'gfig' }, cap, asTable ? graphTable(g, name + ', ' + meta) : graphSvg(g, side + '-' + S.stage, name, meta));
+}
+function graphSvg(g, id, name, meta) {
+  const at = (n) => g.nodes.find((x) => x[0] === n);
+  const R = 14, f1 = (n) => n.toFixed(1);
+  const starts = g.nodes.filter((n) => n[3] === 's').map((n) => n[0]).join(', ');
+  const accs = g.nodes.filter((n) => n[3] === 'a').map((n) => n[0]).join(', ');
+  const svg = sv('svg', { class: 'graph', viewBox: '0 0 ' + g.w + ' ' + g.h, role: 'img', 'aria-labelledby': 't-' + id + ' d-' + id });
+  svg.append(sv('title', { id: 't-' + id, text: name + ', ' + meta }),
+    sv('desc', { id: 'd-' + id, text: 'Start state ' + starts + '. Accepting state ' + accs + '. A transition table with the same content is available with the Show as table button.' }),
+    sv('defs', {}, sv('marker', { id: 'ar-' + id, viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto' }, sv('path', { d: 'M0 0L10 5L0 10z', class: 'arrow' }))));
+  const mk = 'url(#ar-' + id + ')';
+  for (const [a, b, label] of g.edges) {
+    const na = at(a), nb = at(b);
+    if (a === b) {
+      const x = na[1], y = na[2];
+      svg.append(sv('path', { class: 'edge', 'marker-end': mk, d: 'M' + (x - 8) + ' ' + (y + 12) + ' C' + (x - 26) + ' ' + (y + 46) + ' ' + (x + 26) + ' ' + (y + 46) + ' ' + (x + 8) + ' ' + (y + 12) }),
+        sv('text', { class: 'elab', x, y: y + 52, 'text-anchor': 'middle', text: label }));
+      continue;
+    }
+    const dx = nb[1] - na[1], dy = nb[2] - na[2], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    svg.append(sv('line', { class: 'edge', 'marker-end': mk, x1: f1(na[1] + ux * R), y1: f1(na[2] + uy * R), x2: f1(nb[1] - ux * (R + 3)), y2: f1(nb[2] - uy * (R + 3)) }),
+      sv('text', { class: 'elab', 'text-anchor': 'middle', x: f1((na[1] + nb[1]) / 2 + uy * 11), y: f1((na[2] + nb[2]) / 2 - ux * 11 + 4), text: label }));
+  }
+  for (const [n, x, y, k] of g.nodes) {
+    const grp = sv('g', { class: k === 'x' ? 'sink' : '' }, sv('circle', { class: 'node', cx: x, cy: y, r: R }));
+    if (k === 'a') grp.append(sv('circle', { class: 'ring', cx: x, cy: y, r: R - 4 }));
+    if (k === 's') grp.append(sv('line', { class: 'edge', 'marker-end': mk, x1: x - 36, y1: y, x2: x - R - 3, y2: y }));
+    grp.append(sv('text', { x, y: y + 4, 'text-anchor': 'middle', text: n }));
+    svg.append(grp);
+  }
+  return svg;
+}
+function graphTable(g, caption) {
+  const lab = (id) => { const n = g.nodes.find((x) => x[0] === id); return id + (n[3] === 's' ? ' (start)' : n[3] === 'a' ? ' (accepting)' : n[3] === 'x' ? ' (sink)' : ''); };
+  const rows = g.edges.map(([a, b, l]) => h('tr', {}, h('td', { text: lab(a) }), h('td', {}, h('code', { text: l })), h('td', { text: lab(b) })));
+  return h('div', { class: 'tablewrap', role: 'region', 'aria-label': caption + ', transition table', tabindex: '0' },
+    h('table', {}, h('caption', { text: caption }),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'From' }), h('th', { scope: 'col', text: 'On' }), h('th', { scope: 'col', text: 'To' }))),
+      h('tbody', {}, ...rows)));
+}
+
+/* ===== Metrics ===== */
+function renderMetrics() {
+  const p = $('panel-metrics');
+  p.replaceChildren();
+  if (!ready()) { p.append(emptyNote()); return; }
+  const m = S.fix.metrics;
+  if (!m) { p.append(h('p', { class: 'empty', text: 'No metrics: this scenario is an illustrative report shape, not an engine result.' })); return; }
+  const nb = (v) => (v == null ? 'not built' : String(v));
+  const row = (l, a) => h('tr', {}, h('th', { scope: 'row', text: l }), h('td', { class: 'num', text: nb(a[0]) }), h('td', { class: 'num', text: nb(a[1]) }));
+  p.append(h('p', { class: 'lede', text: 'Values copied from real compare output. "not built" means the report has null for that stage.' }),
+    h('div', { class: 'tablewrap' }, h('table', {}, h('caption', { text: 'States per stage' }),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Stage' }), h('th', { scope: 'col', class: 'num', text: 'Old' }), h('th', { scope: 'col', class: 'num', text: 'New' }))),
+      h('tbody', {}, row('NFA', m.nfa), row('DFA', m.dfa), row('Minimized DFA', m.min),
+        h('tr', {}, h('th', { scope: 'row', text: 'Product pairs visited' }), h('td', { class: 'num', colspan: '2', text: String(m.pairs) }))))),
+    h('div', { class: 'tablewrap', style: 'margin-top:24px' }, h('table', {}, h('caption', { text: 'Limits used' }),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Limit' }), h('th', { scope: 'col', class: 'num', text: 'Used' }), h('th', { scope: 'col', class: 'num', text: 'Allowed' }), h('th', { scope: 'col', text: 'Share' }))),
+      h('tbody', {}, ...m.rows.map(([l, u, max, hit]) => {
+        const bar = h('span', { class: 'bar2' }, h('span', { style: 'width:' + (hit ? 100 : Math.min(100, (u / max) * 100)) + '%' }));
+        return h('tr', {}, h('th', { scope: 'row', text: l }), h('td', { class: 'num', text: String(u) }), h('td', { class: 'num', text: String(max) }),
+          h('td', {}, bar, hit ? h('span', { class: 'hit', text: '! limit reached' }) : null));
+      })))));
+}
+
+/* ===== Export bar ===== */
+function renderExport() {
+  const f = ready() ? S.fix : null, done = f && f.status === 'COMPLETE';
+  $('btn-report').setAttribute('aria-disabled', f ? 'false' : 'true');
+  $('btn-cases').setAttribute('aria-disabled', done ? 'false' : 'true');
+  $('export-why').textContent = !f ? 'Run a comparison to enable export.'
+    : done ? 'Regression cases are built from this proved result.'
+    : 'Regression cases are disabled: an inconclusive result cannot become trusted test cases. The report JSON is still available.';
+}
+function exportClick(name) {
+  return (e) => { if (e.currentTarget.getAttribute('aria-disabled') === 'true') return; toast('Mock: this would download ' + name + '. No file is written.'); };
+}
+
+/* ===== Compare flow ===== */
+function lookup(o, n) {
+  let side = null, i = o.indexOf('(?=');
+  if (i >= 0) side = 'old'; else { i = n.indexOf('(?='); if (i >= 0) side = 'new'; }
+  if (side) return { kind: 'invalid', diag: { code: 'unsupported_syntax', side, start: i, end: i + 3, message: 'Lookahead "(?=" is not supported in ascii-fullmatch-v1. Rewrite this part without a lookahead.' } };
+  const f = FIX.find((x) => x.old === o && x.new === n);
+  return f ? { kind: 'result', fix: f } : { kind: 'mock' };
+}
+function setDiag(side, d) {
+  const box = $('diag-' + side), inp = $(side), sheet = inp.closest('.sheet');
+  box.replaceChildren();
+  box.hidden = !d;
+  sheet.classList.toggle('bad', !!d);
+  if (!d) { inp.removeAttribute('aria-invalid'); return; }
+  const v = inp.value;
+  box.append(h('p', { class: 'echo', 'aria-hidden': 'true' }, v.slice(0, d.start), h('mark', { text: v.slice(d.start, d.end) }), v.slice(d.end)),
+    h('p', { class: 'msg', id: 'msg-' + side }, h('span', { class: 'bang', 'aria-hidden': 'true', text: '!' }),
+      h('span', { text: 'Position ' + (d.start + 1) + '–' + d.end + ': ' + d.message })));
+  inp.setAttribute('aria-invalid', 'true');
+}
+let timer = 0;
+function compare() {
+  if (S.view === 'loading') return;
+  setDiag('old', null); setDiag('new', null);
+  const o = $('old').value, n = $('new').value, key = keyOf(), res = lookup(o, n);
+  S.view = 'loading'; S.diag = null; renderAll();
+  timer = window.setTimeout(() => {
+    S.lastKey = key; S.fix = null; S.traceRes = null;
+    if (res.kind === 'result') { S.view = 'result'; S.fix = res.fix; S.traceInput = ''; }
+    else if (res.kind === 'invalid') { S.view = 'invalid'; S.diag = res.diag; }
+    else S.view = 'mock';
+    renderAll();
+    if (res.kind === 'invalid') { setDiag(res.diag.side, res.diag); const i = $(res.diag.side); i.focus(); i.setSelectionRange(res.diag.start, res.diag.end); }
+  }, 550);
+}
+function loadExample(i) {
+  const f = FIX[i];
+  $('old').value = f.old; $('new').value = f.new;
+  counters(); compare();
+}
+function counters() {
+  for (const s of ['old', 'new']) { const n = $(s).value.length, c = $('count-' + s); c.textContent = n + '/256'; c.classList.toggle('near', n >= 240); }
+  $('stale').hidden = !(S.view === 'result' && S.lastKey !== keyOf());
+}
+function swap() {
+  const a = $('old'), b = $('new'), t = a.value;
+  a.value = b.value; b.value = t;
+  setDiag('old', null); setDiag('new', null); counters();
+}
+function renderAll() { renderBand(); renderDiff(); renderTrace(); renderAuto(); renderMetrics(); renderExport(); counters(); $('btn-compare').setAttribute('aria-disabled', S.view === 'loading' ? 'true' : 'false'); }
+
+/* ===== Tabs (roving tabindex) ===== */
+const TABS = [['diff', 'Differences'], ['trace', 'Trace'], ['auto', 'Automata'], ['metrics', 'Metrics']];
+function selectTab(k, focus) {
+  S.tab = k;
+  for (const [id] of TABS) {
+    const t = $('tab-' + id), on = id === k;
+    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; $('panel-' + id).hidden = !on;
+  }
+  if (focus) $('tab-' + k).focus();
+}
+function buildTabs() {
+  const list = $('tabs');
+  for (const [k, label] of TABS) {
+    const t = h('button', { type: 'button', class: 'tab', role: 'tab', id: 'tab-' + k, 'aria-controls': 'panel-' + k, text: label });
+    t.addEventListener('click', () => selectTab(k, false));
+    list.append(t);
+  }
+  list.addEventListener('keydown', (e) => {
+    const ids = TABS.map((x) => x[0]), i = ids.indexOf(S.tab);
+    const next = { ArrowRight: (i + 1) % ids.length, ArrowLeft: (i + ids.length - 1) % ids.length, Home: 0, End: ids.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault(); selectTab(ids[next], true);
+  });
+  selectTab('diff', false);
+}
+
+/* ===== Examples menu ===== */
+const menuBtn = $('ex-btn'), menu = $('ex-menu');
+const items = () => Array.from(menu.querySelectorAll('[role="menuitem"]'));
+function buildMenu() {
+  const add = (label, res, fn, ill) => {
+    const b = h('button', { type: 'button', role: 'menuitem', tabindex: '-1', class: 'mi' }, h('span', { class: 'pat', text: label }), h('span', { class: 'res' }, res, ill ? h('span', { class: 'ill', text: 'illustrative' }) : null), ill ? h('span', { class: 'res', text: ILLUS }) : null);
+    b.addEventListener('click', () => { closeMenu(true); fn(); });
+    menu.append(b);
+  };
+  for (const e of EXAMPLES) add(e.label, e.res, () => loadExample(e.i), e.ill);
+  menu.append(h('hr'));
+  add('(?=a)  →  a', 'Invalid syntax: lookahead is not supported (422)', () => { $('old').value = INVALID.old; $('new').value = INVALID.new; counters(); compare(); });
+  add('Busy server (429)', 'Shows the "another comparison is running" toast', () => toast('Another comparison is running. Wait a moment, then try again. (HTTP 429)', { label: 'Retry', fn: compare, keep: true }));
+}
+function openMenu() { menu.hidden = false; menuBtn.setAttribute('aria-expanded', 'true'); items()[0].focus(); }
+function closeMenu(ret) { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); if (ret) menuBtn.focus(); }
+menuBtn.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu(true)));
+menuBtn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && menu.hidden) { e.preventDefault(); openMenu(); } });
+menu.addEventListener('keydown', (e) => {
+  const list = items(), i = list.indexOf(document.activeElement);
+  const go = { ArrowDown: (i + 1) % list.length, ArrowUp: (i + list.length - 1) % list.length, Home: 0, End: list.length - 1 }[e.key];
+  if (go !== undefined) { e.preventDefault(); list[go].focus(); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+  else if (e.key === 'Tab') closeMenu(false);
+});
+document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(false); });
+
+/* ===== Toasts ===== */
+function toast(msg, action) {
+  const t = h('div', { class: 'toast' }, h('p', { text: msg }));
+  const kill = () => t.remove();
+  if (action) t.append(btnEl(action.label, () => { kill(); action.fn(); }));
+  if (action && action.keep) t.append(btnEl('Dismiss', kill));
+  else window.setTimeout(kill, 4500);
+  $('toasts').append(t);
+}
+
+/* ===== Dialogs (native <dialog>, plus explicit focus trap and focus return) ===== */
+let opener = null;
+function openDialog(d) {
+  opener = document.activeElement;
+  d.showModal();
+  d.querySelector('h2').focus();
+}
+for (const d of document.querySelectorAll('dialog')) {
+  d.addEventListener('close', () => { if (opener && document.contains(opener)) opener.focus(); });
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  d.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const f = Array.from(d.querySelectorAll('button,[href],input,[tabindex="0"]')).filter((x) => !x.disabled && !x.hidden);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === d.querySelector('h2'))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  const x = d.querySelector('[data-close]');
+  x.append(icon('close'));
+  x.addEventListener('click', () => d.close());
+}
+function buildSheets() {
+  const lim = h('table', {}, h('caption', { text: 'Mirrors GET /api/dialect. Typed in by hand in this mock.' }),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Limit' }), h('th', { scope: 'col', text: 'Value' }))),
+    h('tbody', {}, ...LIMITS.map(([a, b]) => h('tr', {}, h('th', { scope: 'row', text: a }), h('td', { text: b })))));
+  const kv = (glyph, title, text) => [glyph, h('p', {}, h('strong', { text: title + '. ' }), text)];
+  const key = h('div', { class: 'key' },
+    ...kv(h('span', { class: 'seal', style: 'background:var(--ink);color:var(--paper)' }, icon('check'), 'Proved'), 'Proved', 'The search finished. The result is a proof. Shown as a solid dark band.'),
+    ...kv(h('span', { class: 'seal', style: 'border:1.5px dashed var(--ink)' }, h('span', { class: 'qmark', 'aria-hidden': 'true', text: '?' }), 'Could not prove'), 'Could not prove', 'A limit was hit. Neither same nor different is claimed. Dashed, hatched band with the reason.'),
+    ...kv(h('span', { class: 'chip partial' }, h('span', { class: 'val', text: 'abbb' }), h('span', { class: 'cl', text: 'verified example — search incomplete' })), 'Partial example', 'The string really is a difference, but there may be shorter or more of them.'),
+    ...kv(h('span', { class: 'none proved' }, h('span', { class: 'okmark' }, icon('check')), h('strong', { text: 'None' })), 'None, proved', 'Search finished and found no difference in that direction.'),
+    ...kv(h('span', { class: 'none unknown' }, h('span', { class: 'qmark', 'aria-hidden': 'true', text: '?' }), h('strong', { text: 'Unknown' })), 'Unknown', 'Search stopped. Nothing can be said for that direction.'),
+    ...kv(h('span', { class: 'chip empty' }, h('span', { class: 'val', text: EMPTY })), 'Empty string', 'The zero-length string is a real example. It is not the same as none.'));
+  const rels = h('div', { class: 'key' });
+  for (const k of Object.keys(REL)) rels.append(h('span', { class: 'relglyph', 'aria-hidden': 'true', style: 'width:36px;height:36px;font-size:1.125rem;border-radius:8px', text: REL[k].glyph }), h('p', {}, h('strong', { text: REL[k].word + '. ' }), REL[k].line));
+  $('dlg-dialect-b').append(
+    h('p', { text: 'ascii-fullmatch-v1 compares two patterns over ASCII text. A string is accepted only if the whole string matches. It is not PCRE and not a search. Unsupported syntax, such as lookahead, is reported with its position.' }),
+    h('h3', { text: 'Limits' }), h('div', { class: 'tablewrap' }, lim), h('h3', { text: 'Verdicts' }), rels, h('h3', { text: 'How evidence is marked' }), key);
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
+  const rows = [[mod + ' + Enter', 'Compare'], ['Alt + S', 'Swap old and new'], ['?', 'Open this list'], ['Esc', 'Close a sheet or menu'],
+    ['← → Home End', 'Move between tabs'], ['↑ ↓', 'Move in the Examples menu']];
+  $('dlg-keys-b').append(h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Keys' }), h('th', { scope: 'col', text: 'Action' }))),
+    h('tbody', {}, ...rows.map(([k, a]) => h('tr', {}, h('td', {}, h('kbd', { text: k })), h('td', { text: a }))))));
+  $('mod-key').textContent = mod + '+Enter';
+}
+
+/* ===== Theme ===== */
+const MODES = ['system', 'light', 'dark'], MODE_ICON = { system: 'half', light: 'sun', dark: 'moon' };
+let mode = 'system';
+try { const m = localStorage.getItem('rc-mock-theme'); if (MODES.includes(m)) mode = m; } catch (e) { /* storage may be blocked */ }
+function applyTheme() {
+  if (mode === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', mode);
+  const b = $('btn-theme');
+  b.replaceChildren(icon(MODE_ICON[mode]), h('span', { class: 'lbl', text: mode[0].toUpperCase() + mode.slice(1) }));
+  b.setAttribute('aria-label', 'Theme: ' + mode + '. Activate to switch.');
+}
+
+/* ===== Wiring ===== */
+function init() {
+  $('ex-caret').append(icon('caret')); $('swap-ico').append(icon('swap')); $('btn-help').append(icon('keys'));
+  buildTabs(); buildMenu(); buildSheets(); applyTheme();
+  $('btn-theme').addEventListener('click', () => { mode = MODES[(MODES.indexOf(mode) + 1) % 3]; try { localStorage.setItem('rc-mock-theme', mode); } catch (e) { /* ignore */ } applyTheme(); });
+  $('btn-dialect').addEventListener('click', () => openDialog($('dlg-dialect')));
+  $('btn-help').addEventListener('click', () => openDialog($('dlg-keys')));
+  $('btn-swap').addEventListener('click', swap);
+  $('btn-compare').addEventListener('click', compare);
+  $('btn-report').addEventListener('click', exportClick('regex-change-report.json'));
+  $('btn-cases').addEventListener('click', exportClick('regex-change-cases.json'));
+  for (const s of ['old', 'new']) $(s).addEventListener('input', () => { setDiag(s, null); counters(); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); compare(); }
+    else if (e.altKey && e.code === 'KeyS') { e.preventDefault(); swap(); }
+    else if (e.key === '?' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !document.querySelector('dialog[open]')) { e.preventDefault(); openDialog($('dlg-keys')); }
+  });
+  renderAll();
+}
+init();
+})();
+</script>
+</body>
+</html>
