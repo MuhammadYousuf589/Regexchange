@@ -1,4 +1,4 @@
-"""Command-line interface: compare, trace, export, check-cases (FR-010, FR-011, CLI-01).
+"""Command-line interface: compare, trace, export, check-cases, serve (FR-010, FR-011, CLI-01).
 
 Synopsis (docs/architecture/API.md)::
 
@@ -6,8 +6,15 @@ Synopsis (docs/architecture/API.md)::
     regex-change trace --pattern PATTERN --input TEXT [--json]
     regex-change export --old PATTERN --new PATTERN --output FILE [--force]
     regex-change check-cases FILE
+    regex-change serve [--port PORT]
 
-``serve`` is not part of this module yet (D-015: added and verified at T07).
+``serve`` starts the local web adapter (:mod:`regex_change.web`, D-015) on
+``http://127.0.0.1:PORT/`` (default port :data:`DEFAULT_PORT` = 8765). The host is fixed
+to 127.0.0.1; there is no host option. PORT must be an integer 1..65535. The URL is
+printed on stderr once the port is bound. Ctrl-C (or SIGTERM / Ctrl-Break) shuts the
+server down cleanly and exits 0. An invalid PORT is a usage error (exit 2); a port that
+cannot be bound (in use, not permitted) exits 2 with a one-line message; an unexpected
+server failure exits 4. The web stack is imported only by ``serve``.
 
 Exit codes
 ----------
@@ -17,6 +24,7 @@ diagnostics, bad usage, output file exists without ``--force``, unwritable outpu
 trace: 0 traced (accepted or not), 2 invalid pattern/input/usage, 3 limit, 4 internal.
 export: 0 bundle written, 2 invalid/usage/output problem, 3 inconclusive (no file is
 written, D-012), 4 internal.
+serve: 0 stopped by Ctrl-C/signal, 2 invalid port or port unavailable, 4 internal.
 check-cases: 0 every case matches, 1 at least one mismatch, 2 unreadable file, malformed
 bundle or invalid pattern in the bundle, 3 limit while compiling the bundle patterns,
 4 internal. Usage errors (argparse) exit 2 with a usage line and no traceback. Any
@@ -154,6 +162,7 @@ from .automata import TraceInputError, check_trace_input, compile_pattern, minim
 from .language import Diagnostic, PatternError, parse
 
 __all__ = [
+    "DEFAULT_PORT",
     "EXIT_CHANGED",
     "EXIT_INCONCLUSIVE",
     "EXIT_INTERNAL",
@@ -175,6 +184,7 @@ EXIT_LIMIT: Final = 3
 EXIT_INTERNAL: Final = 4
 
 PROG: Final = "regex-change"
+DEFAULT_PORT: Final = 8765
 _ECHO_LIMIT: Final = 300
 _MAX_MISMATCH_LINES: Final = 20
 
@@ -725,6 +735,36 @@ def _cmd_check_cases(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- entry
 
 
+def _port(text: str) -> int:
+    """argparse type for ``serve --port``: a decimal integer 1..65535."""
+    if not (text.isascii() and text.isdigit()) or not 1 <= int(text) <= 65535:
+        raise argparse.ArgumentTypeError("PORT must be an integer from 1 to 65535")
+    return int(text)
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    port: int = args.port
+    from . import web  # the web stack is only needed here
+
+    try:
+        sock = web.bind_socket(port)
+    except OSError as exc:
+        raise _Failure(
+            EXIT_INVALID,
+            f"{PROG}: error: cannot listen on {web.HOST}:{port} "
+            f"(port in use or not permitted): {_os_reason(exc)}",
+        ) from None
+    _say(sys.stderr, f"{PROG}: serving http://{web.HOST}:{port}/ (press Ctrl-C to stop)")
+    try:
+        web.run_server(sock, port)
+    except KeyboardInterrupt:
+        pass
+    except SystemExit:  # uvicorn exits this way if its startup fails
+        raise _Failure(EXIT_INTERNAL, f"{PROG}: internal error: the server failed") from None
+    _say(sys.stderr, f"{PROG}: server stopped")
+    return EXIT_OK
+
+
 def _build_parser() -> _Parser:
     parser = _Parser(
         prog=PROG,
@@ -770,6 +810,18 @@ def _build_parser() -> _Parser:
     )
     check.add_argument("file", metavar="FILE")
     check.set_defaults(handler=_cmd_check_cases)
+
+    serve = commands.add_parser(
+        "serve", help="serve the local web interface on 127.0.0.1", allow_abbrev=False
+    )
+    serve.add_argument(
+        "--port",
+        type=_port,
+        default=DEFAULT_PORT,
+        metavar="PORT",
+        help=f"TCP port on 127.0.0.1 (default {DEFAULT_PORT})",
+    )
+    serve.set_defaults(handler=_cmd_serve)
     return parser
 
 

@@ -8,9 +8,13 @@ version = "0.1.0"
 description = "Local regex change-review tool for a bounded ASCII full-match dialect."
 readme = "README.md"
 requires-python = ">=3.12"
-# No runtime dependencies: the lexer, parser, automata and comparison algorithms are
-# implemented in this package. FastAPI/uvicorn are added at T07 (D-015).
-dependencies = []
+# The lexer, parser, automata and comparison algorithms are implemented in this package.
+# FastAPI/uvicorn serve only the local loopback web adapter (T07, D-015).
+dependencies = [
+    "fastapi>=0.110",
+    "pydantic>=2",
+    "uvicorn>=0.29,<0.55",
+]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -30,6 +34,7 @@ dev = [
     "build>=1",
     "coverage>=7",
     "pip-audit>=2.7",
+    "httpx>=0.27",
 ]
 
 [tool.setuptools]
@@ -39,7 +44,7 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-regex_change = ["py.typed"]
+regex_change = ["py.typed", "static/*"]
 
 [tool.ruff]
 line-length = 100

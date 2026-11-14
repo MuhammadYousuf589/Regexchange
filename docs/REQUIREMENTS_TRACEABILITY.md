@@ -15,15 +15,15 @@ Update implementation/test/evidence paths after each task, never mark done on as
 | FR-008 | P1 | TRACE-01 | T04 | src/regex_change/automata/trace.py | tests/unit/test_trace.py PASS (docs/evidence/T04.md) |
 | FR-009 | P1 | UI-01 | T08 | Not implemented | Not run |
 | FR-010 | P1 | EXPORT-01 | T06 | src/regex_change/analysis/cases.py | tests/unit/test_cases.py PASS (docs/evidence/T06.md) |
-| FR-011 | P0 | CLI-01 | T06 (serve: T07) | src/regex_change/cli.py | tests/integration/test_cli.py PASS (docs/evidence/T06.md); serve NOT_RUN |
+| FR-011 | P0 | CLI-01 | T06 (serve: T07) | src/regex_change/cli.py | tests/integration/test_cli.py PASS (docs/evidence/T06.md); serve PASS locally (src/regex_change/web.py; tests/integration/test_web.py, tests/qa/test_t07_web_acceptance.py; docs/evidence/T07.md; shutdown exit 0 tested) |
 | FR-012 | P1 | UI-02 | T08 | Not implemented | Not run |
-| FR-013 | P0 | LIMIT-01 | T03,T07 | analysis/budget.py (core); HTTP part T07 | core PASS (docs/evidence/T03.md); HTTP NOT_RUN |
-| FR-014 | P1 | API-01 | T05,T07 | analysis/report.py (schema); HTTP T07 | schema PASS (docs/evidence/T05.md); HTTP NOT_RUN |
+| FR-013 | P0 | LIMIT-01 | T03,T07 | analysis/budget.py (core); src/regex_change/web.py, worker.py (HTTP) | core PASS (docs/evidence/T03.md); HTTP PASS locally (docs/evidence/T07.md: 413/429/408, 5 s worker timeout => INCONCLUSIVE, header timeout) |
+| FR-014 | P1 | API-01 | T05,T07 | analysis/report.py (schema); src/regex_change/web.py (HTTP) | schema PASS (docs/evidence/T05.md); HTTP PASS locally (docs/evidence/T07.md; tests/qa/test_t07_web_acceptance.py, CLI byte parity) |
 | NFR-001 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-002 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-003 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-004 | P1 | CI matrix | T01,T09 | pyproject.toml, .github/workflows/ci.yml | Windows/3.15 local PASS (docs/evidence/T01.md); CI NOT_RUN |
-| NFR-005 | See SRS | See testing strategy | See plan | Not implemented | Not run |
+| NFR-005 | See SRS | See testing strategy | T07 | src/regex_change/web.py, worker.py (loopback bind, Host/Origin/Sec-Fetch-Site checks, headers, bounded worker, sanitized logging) | PASS locally for HTTP surface (docs/evidence/T07.md); accepted limits ISS-015..018; UI-side safety T08 NOT_RUN |
 | NFR-006 | See SRS | See testing strategy | See plan | Not implemented | Not run |
 | NFR-007 | P1 | verify.py --application | T01,T09 | pyproject.toml, tests/test_smoke.py | Local gates PASS (docs/evidence/T01.md) |
 | NFR-008 | See SRS | See testing strategy | See plan | Not implemented | Not run |

@@ -109,3 +109,54 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   (canonical_dumps, diagnostic_dict, invalid_payload, trace_payload) for CLI and HTTP parity.
 - D-052 Generated-pattern Hypothesis tests discard examples that legitimately exceed budgets (reject());
   budget overflow is covered by explicit tests (incl. the found pattern => dfa_states 2000).
+## T07 interpretations (developer-proposed 2026-11-14; pending independent review)
+- D-053 HTTP status additions beyond API.md: 400 bad/duplicate Host or bad Content-Length; 403 POST with
+  Origin present but not http://127.0.0.1:PORT or http://localhost:PORT (incl. "null"); 415 POST non-JSON
+  Content-Type; 429 with Retry-After: 1. Non-422 errors use {status:"ERROR", message} (fixed text).
+  POST without Origin allowed (non-browser clients); GET not Origin-checked. Request-shape 422 uses code
+  invalid_request, side null, span 0-0, fixed messages.
+- D-054 Worker: fresh spawn child per request; non-blocking single slot (busy => 429, no queue);
+  5.0 s wall clock; timeout => terminate, join(1), kill, join(1), then INCONCLUSIVE "worker timeout".
+  timeout=/target= are test-only parameters never reachable from HTTP. Results are builder dicts.
+- D-055 Runtime deps fastapi>=0.110, uvicorn>=0.29 (installed fastapi 0.162.7, uvicorn 0.54.0, pydantic
+  2.14.3 cp315 wheels); dev httpx>=0.27. docs/openapi disabled; access log and proxy headers off;
+  serve default port 8765, host fixed 127.0.0.1, exclusive bind on Windows.
+## T07 fix round (developer-proposed 2026-11-14; pending independent review)
+- D-056 D-053 completeness (HTTP codes beyond API.md): 408 body not complete within 10 s (Connection: close);
+  403 also for POST with Sec-Fetch-Site present and not same-origin/none (GET not checked); 503 plain text
+  from uvicorn above 16 concurrent connections; 400 for malformed/duplicate Content-Length on any method
+  (incl. GET); 404/405 sanitized; every non-422 error body is {status:"ERROR", message:<fixed text>}.
+  400/403/413/415/408 rejections send Connection: close because the body is not consumed, so no later request
+  can ride on a half-read connection.
+- D-057 Header-phase timeout: a uvicorn H11Protocol subclass (web._HeaderTimeoutProtocol, passed as
+  uvicorn http=) closes any connection that has not completed a request head within
+  HEADER_TIMEOUT_SECONDS (10 s) of connecting or, on an idle keep-alive connection, of the first byte of the
+  next request. Slow-drip sends do not reset it. Fixes slow-header exhaustion of the 16-connection cap
+  (stalled connections previously caused permanent 503). No new dependency.
+- D-058 Logging: configure_logging adds one root handler that prints only fixed uvicorn/starlette/fastapi
+  message text; records of other loggers (asyncio, h11, ...) print only logger name and level ("details
+  suppressed"); tracebacks and stack info are never printed. Nothing request-derived reaches stderr.
+- D-059 Cross-Origin-Resource-Policy: same-origin added to every response.
+- D-060 Worker _stop raises WorkerFailure if the child is still alive after terminate, kill and two bounded
+  joins (internal error, never a verdict; slot released by the finally). The pipe's sender end is closed also
+  when Process construction fails.
+- D-061 pydantic>=2 declared explicitly as a runtime dependency (web.py imports it directly); the lock
+  already pins pydantic==2.14.3, so it is unchanged.
+- D-062 Lone-surrogate JSON strings (e.g. "\ud800") already give 422 (INVALID); regression tests added.
+- D-063 uvicorn is bounded to the tested range (pyproject uvicorn>=0.29,<0.55; lock has 0.54.0) because
+  web._HeaderTimeoutProtocol uses H11Protocol internals (loop, transport, cycle, cycle.response_complete,
+  connection_made/data_received/handle_events/connection_lost). A test asserts they exist and names the
+  uvicorn version when they do not.
+- D-064 Fault visibility: every swallowed fault (outer guard, _dispatch, the app Exception handler) and every
+  WorkerFailure writes ONE fixed stderr line "request failed: <ExceptionClassName>" (worker.log_fault); never
+  message, args, traceback or request data. A WorkerFailure is logged where it is raised, so _dispatch does
+  not log it a second time.
+- D-065 Slot contract clarified, semantics unchanged: the worker slot is released by run_job's finally
+  after the stop attempt (terminate, join, kill, join). If a child survives kill() the call raises
+  WorkerFailure (internal error) and the slot is released anyway. The earlier docstring claim "released only
+  after the child is confirmed dead" was inaccurate and was reworded.
+- D-066 Identical duplicate Content-Length headers (e.g. two "Content-Length: 5") answer 422, not 400:
+  uvicorn's h11 layer merges them before the guard sees one header, so the guard's repeated-Content-Length
+  400 applies only to values it still sees separately. Accepted; no code change.
+- D-067 Accepted limitations recorded as ISS-018: slow-reader (no write timeout) and a residual 503 window of
+  up to about 10 s under repeated stalled loopback connections.

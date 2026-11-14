@@ -1,5 +1,8 @@
 """CLI-01 / EXPORT-01: subprocess exit codes, output safety and file handling (FR-010/011).
 
+``serve`` (T07): argument validation, port-in-use handling and one subprocess smoke run
+that starts the real server, reads ``/api/dialect`` and stops it with Ctrl-C/Ctrl-Break.
+
 Subprocess tests run ``sys.executable -m regex_change`` with list argv (never a shell);
 in-process tests call ``main(argv)`` directly for the paths that need monkeypatching.
 Control and non-ASCII characters are built with ``chr`` so this file stays pure ASCII.
@@ -8,12 +11,16 @@ Control and non-ASCII characters are built with ``chr`` so this file stays pure 
 from __future__ import annotations
 
 import dataclasses
+import http.client
 import importlib.metadata
 import io
 import json
 import os
+import signal
+import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -123,7 +130,15 @@ def test_compare_inconclusive_exit_3() -> None:
         ["trace", "--pattern", "a"],
         ["export", "--old", "a", "--new", "b"],
         ["check-cases"],
-        ["serve"],
+        ["serve", "--port"],
+        ["serve", "--port", "0"],
+        ["serve", "--port", "65536"],
+        ["serve", "--port", "-1"],
+        ["serve", "--port", "abc"],
+        ["serve", "--port", "80.5"],
+        ["serve", "--port", ""],
+        ["serve", "--host", "127.0.0.2"],
+        ["serve", "--port", "8080", "extra"],
     ],
 )
 def test_usage_errors_exit_2(argv: list[str]) -> None:
@@ -137,7 +152,124 @@ def test_help_exit_0() -> None:
     result = run("--help")
     assert result.code == 0
     assert "compare" in result.out
-    assert "serve" not in result.out
+    assert "serve" in result.out
+
+
+def test_serve_help_has_no_host_option() -> None:
+    result = run("serve", "--help")
+    assert result.code == 0
+    assert "--port" in result.out
+    assert "--host" not in result.out
+    assert "127.0.0.1" in result.out
+
+
+def test_serve_port_out_of_range_message() -> None:
+    result = run("serve", "--port", "70000")
+    assert result.code == 2
+    assert "PORT must be an integer from 1 to 65535" in result.err
+
+
+def test_serve_port_in_use_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        result = call(capsys, "serve", "--port", str(port))
+    assert result.code == 2
+    assert f"cannot listen on 127.0.0.1:{port}" in result.err
+    assert "serving" not in result.err
+
+
+def test_serve_stop_and_failure_in_process(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from regex_change import web
+
+    seen: list[tuple[str, int]] = []
+
+    def interrupted(sock: socket.socket, port: int) -> None:
+        seen.append((sock.getsockname()[0], port))
+        sock.close()
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(web, "run_server", interrupted)
+    port = free_port()
+    result = call(capsys, "serve", "--port", str(port))
+    assert result.code == 0
+    assert seen == [("127.0.0.1", port)]
+    assert f"serving http://127.0.0.1:{port}/" in result.err
+    assert "server stopped" in result.err
+
+    def failing(sock: socket.socket, port: int) -> None:
+        sock.close()
+        raise SystemExit(1)
+
+    monkeypatch.setattr(web, "run_server", failing)
+    result = call(capsys, "serve", "--port", str(free_port()))
+    assert result.code == 4
+    assert "internal error" in result.err
+
+    def broken(sock: socket.socket, port: int) -> None:
+        sock.close()
+        raise RuntimeError("SECRET")
+
+    monkeypatch.setattr(web, "run_server", broken)
+    result = call(capsys, "serve", "--port", str(free_port()))
+    assert result.code == 4
+    assert "SECRET" not in result.err
+
+
+def test_serve_default_port_is_documented() -> None:
+    assert cli.DEFAULT_PORT == 8765
+    assert "default 8765" in run("serve", "--help").out
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        port: int = probe.getsockname()[1]
+    return port
+
+
+def test_serve_subprocess_smoke() -> None:
+    port = free_port()
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "regex_change", "serve", "--port", str(port)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        creationflags=flags,
+    )
+    try:
+        deadline = time.monotonic() + 30
+        dialect: dict[str, Any] | None = None
+        while dialect is None:
+            assert proc.poll() is None, "server exited early"
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                conn.request("GET", "/api/dialect")
+                response = conn.getresponse()
+                dialect = json.loads(response.read())
+                conn.close()
+            except OSError:
+                assert time.monotonic() < deadline, "server did not start"
+                time.sleep(0.1)
+        assert dialect["dialect"] == "ascii-fullmatch-v1"
+        assert dialect["limits"]["http_body_bytes"] == 32768
+    finally:
+        if proc.poll() is None:
+            proc.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGINT)
+        try:
+            out, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:  # pragma: no cover - cleanup of a stuck server
+            proc.kill()
+            out, err = proc.communicate()
+    assert proc.returncode == 0
+    assert out == b""
+    text = err.decode("ascii")
+    assert f"serving http://127.0.0.1:{port}/" in text
+    assert "server stopped" in text
+    assert "Traceback" not in text
 
 
 def test_empty_string_witness_displayed() -> None:

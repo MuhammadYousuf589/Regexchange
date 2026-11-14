@@ -9,3 +9,4 @@ No application code implemented.
 2026-11-14 T04: Hopcroft minimization with canonical numbering, MinimizedDFA, bounded tracing; review/security fixes; 1756 tests.
 2026-11-14 T05: product BFS comparison with shortest lexicographic witnesses, honest INCONCLUSIVE, ComparisonReport + canonical JSON, bounded graph JSON; 2306 tests.
 2026-11-14 T06: regex-change CLI (compare/trace/export/check-cases), strict case bundles, safe file output, device-path refusal; flaky budget-generator tests fixed; 2595 tests.
+2026-11-14 T07: loopback HTTP API (compare/trace/export/dialect), spawn-per-request worker with 5 s limit, `serve` command; extra HTTP codes (400/403/404/405/408/415/503) verified and documented in API.md with user approval; slowloris header-timeout fix; 3092 passed, 4 skipped. ISS-014 resolved.
