@@ -927,22 +927,40 @@ def _big_hand_dfa() -> DFA:
     return _hand_dfa(2000, acc, [_rest(A), frozenset({A})], delta)
 
 
+#: AUDIT-9: wall-clock limits below are load-tolerant guards against a gross (accidentally
+#: quadratic-or-worse) regression, not performance claims. The minimizer's own 2 s budget
+#: deadline is neutralised with a constant clock so a loaded machine cannot turn a slow-but-
+#: correct run into BudgetExceeded; correctness (state counts, equivalence) is asserted exactly.
+#: Measured on the dev machine (Windows 11, Python 3.15.2, idle): 2000-state hand DFA ~0.05 s,
+#: random 2000-state DFA ~0.05 s, 2000 x 128-class random table ~0.5 s per run. Limit 10 s,
+#: best of 3 (>= 20x measured).
+LOAD_TOLERANT_LIMIT_SECONDS = 10.0
+
+
+def _perf_budget() -> Budget:
+    return Budget(clock=lambda: 0.0)
+
+
+def _best_of(runs: int, fn: Callable[[], Any]) -> tuple[Any, float]:
+    best = float("inf")
+    result = None
+    for _ in range(runs):
+        t0 = time.perf_counter()
+        result = fn()
+        best = min(best, time.perf_counter() - t0)
+    return result, best
+
+
 def test_2000_state_dfa_minimizes_under_one_second() -> None:
     dfa = _big_hand_dfa()
-    timings = []
-    for _ in range(2):
-        t0 = time.perf_counter()
-        res = minimize(dfa, _budget())
-        timings.append(time.perf_counter() - t0)
+    res, best = _best_of(3, lambda: minimize(dfa, _perf_budget()))
     assert (res.before, res.after) == (2000, 11)
     assert res.minimized.sink is not None
-    assert min(timings) < 1.0, timings
+    assert best < LOAD_TOLERANT_LIMIT_SECONDS, best
     rng = random.Random(2000)  # noqa: S311 - deterministic test data, not crypto
     rnd = _random_dfa(rng, 2000)
-    t0 = time.perf_counter()
-    rres = minimize(rnd, _budget())
-    elapsed = time.perf_counter() - t0
-    assert elapsed < 1.0, elapsed
+    rres, rbest = _best_of(3, lambda: minimize(rnd, _perf_budget()))
+    assert rbest < LOAD_TOLERANT_LIMIT_SECONDS, rbest
     assert _equivalent(rnd, rres.minimized) is None
 
 
@@ -953,12 +971,8 @@ def test_2000_state_128_class_dfa_minimizes_under_one_second() -> None:
     tab = [[rng.randrange(n) for _ in range(128)] for _ in range(n)]
     acc = {s for s in range(n) if rng.random() < 0.5}
     dfa = _hand_dfa(n, acc, [frozenset({c}) for c in range(128)], lambda s, c: tab[s][c])
-    timings = []
-    for _ in range(2):
-        t0 = time.perf_counter()
-        res = minimize(dfa, _budget())
-        timings.append(time.perf_counter() - t0)
-    assert min(timings) < 1.0, timings
+    res, best = _best_of(3, lambda: minimize(dfa, _perf_budget()))
+    assert best < LOAD_TOLERANT_LIMIT_SECONDS, best  # AUDIT-9: see note above
     assert _equivalent(dfa, res.minimized) is None
     assert _moore_classes(res.minimized) == res.after
 

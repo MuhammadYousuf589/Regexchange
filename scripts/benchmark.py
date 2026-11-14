@@ -1,0 +1,223 @@
+"""NFR-008 benchmark: small demo corpus, repeated runs, honest numbers (stdlib only).
+
+NFR-008 (docs/SRS.md): "95% of documented small demo corpus within 2s excluding process start
+on a documented machine". The SRS does not list the corpus, so this script documents it: the
+valid cases of docs/acceptance-cases.json plus DEMO_PAIRS below. Nothing here tunes the engine.
+
+Two workloads, each run N times per pair (default 20, plus one discarded warm-up):
+
+* in-process: regex_change.analysis.compare.compare_patterns (engine only).
+* http: POST /api/compare against a real `python -m regex_change serve` subprocess on a free
+  loopback port (includes the per-request worker process; excludes server start-up).
+
+Usage: python scripts/benchmark.py [--runs N] [--no-http] [--json]
+Pass/fail uses the 95th percentile over all samples of a workload against the 2 s target.
+A result on one machine is not a general performance claim.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import platform
+import socket
+import statistics
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+TARGET_SECONDS = 2.0
+TARGET_FRACTION = 0.95
+
+# Small demo pairs (old, new) beyond the acceptance fixtures: typical review-style edits.
+DEMO_PAIRS: list[tuple[str, str]] = [
+    ("[0-9]+", "\\d+"),
+    ("[A-Za-z0-9_]+@[a-z]+\\.com", "[A-Za-z0-9_.]+@[a-z]+\\.(com|org)"),
+    ("\\d{3}-\\d{4}", "\\d{3}-?\\d{4}"),
+    ("(ab)*", "(ab)+"),
+    ("a{1,10}", "a{1,12}"),
+    ("(a|b)*abb", "(a|b)*abb(a|b)?"),
+    ("[a-f0-9]{8}", "[a-f0-9]{8,16}"),
+    ("https?://[a-z.]+", "https://[a-z.]+"),
+    (".*foo.*", ".*foo"),
+    ("", "a*"),
+    ("[^a]", "[b-z]"),
+    ("(a|ab)(c|bcd)", "abcd|ac|abc"),
+]
+
+
+def corpus() -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    path = ROOT / "docs" / "acceptance-cases.json"
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        pairs.extend((str(c["old"]), str(c["new"])) for c in data["cases"])
+    pairs.extend(DEMO_PAIRS)
+    return pairs
+
+
+def percentile(values: list[float], fraction: float) -> float:
+    ordered = sorted(values)
+    index = max(0, math.ceil(fraction * len(ordered)) - 1)
+    return ordered[index]
+
+
+def summarize(name: str, samples: list[float]) -> dict[str, Any]:
+    within = sum(1 for s in samples if s <= TARGET_SECONDS) / len(samples)
+    return {
+        "workload": name,
+        "samples": len(samples),
+        "min_s": min(samples),
+        "median_s": statistics.median(samples),
+        "p95_s": percentile(samples, TARGET_FRACTION),
+        "max_s": max(samples),
+        "fraction_within_2s": within,
+        "meets_nfr008_on_this_machine": within >= TARGET_FRACTION,
+    }
+
+
+def bench_in_process(pairs: list[tuple[str, str]], runs: int) -> dict[str, Any]:
+    from regex_change.analysis.compare import compare_patterns
+
+    samples: list[float] = []
+    per_pair: list[dict[str, Any]] = []
+    for old, new in pairs:
+        compare_patterns(old, new)  # warm-up, discarded
+        times = []
+        for _ in range(runs):
+            t0 = time.perf_counter()
+            report = compare_patterns(old, new)
+            times.append(time.perf_counter() - t0)
+        samples.extend(times)
+        per_pair.append(
+            {"old": old, "new": new, "status": report.status, "median_s": statistics.median(times)}
+        )
+    result = summarize("in-process compare_patterns", samples)
+    result["slowest_pairs"] = sorted(per_pair, key=lambda p: -p["median_s"])[:3]
+    result["non_complete"] = [p for p in per_pair if p["status"] != "COMPLETE"]
+    return result
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def bench_http(pairs: list[tuple[str, str]], runs: int) -> dict[str, Any]:
+    port = free_port()
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0  # type: ignore[attr-defined]
+    proc = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        [sys.executable, "-m", "regex_change", "serve", "--port", str(port)],
+        cwd=ROOT,
+        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=flags,
+    )
+    base = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                urllib.request.urlopen(base + "/api/dialect", timeout=5).read()  # noqa: S310
+                break
+            except OSError:
+                if proc.poll() is not None or time.monotonic() > deadline:
+                    raise SystemExit("server did not start") from None
+                time.sleep(0.2)
+
+        def post(old: str, new: str) -> str:
+            req = urllib.request.Request(  # noqa: S310
+                base + "/api/compare",
+                data=json.dumps({"old": old, "new": new}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310
+                return str(json.loads(resp.read())["status"])
+
+        samples: list[float] = []
+        non_complete: list[tuple[str, str, str]] = []
+        for old, new in pairs:
+            post(old, new)  # warm-up, discarded
+            for _ in range(runs):
+                t0 = time.perf_counter()
+                status = post(old, new)
+                samples.append(time.perf_counter() - t0)
+                if status != "COMPLETE":
+                    non_complete.append((old, new, status))
+        result = summarize("http POST /api/compare (worker per request)", samples)
+        result["non_complete"] = non_complete[:3]
+        return result
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def machine_info() -> dict[str, Any]:
+    return {
+        "platform": platform.platform(),
+        "processor": platform.processor(),
+        "cpu_count": os.cpu_count(),
+        "python": platform.python_version(),
+        "implementation": platform.python_implementation(),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--runs", type=int, default=20, help="timed repetitions per pair")
+    parser.add_argument("--no-http", action="store_true", help="skip the HTTP workload")
+    parser.add_argument("--json", action="store_true", help="print one JSON document")
+    args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be >= 1")
+    pairs = corpus()
+    results = [bench_in_process(pairs, args.runs)]
+    if not args.no_http:
+        results.append(bench_http(pairs, args.runs))
+    report = {
+        "nfr": "NFR-008",
+        "target": "95% of corpus within 2 s, excluding process start",
+        "corpus_pairs": len(pairs),
+        "runs_per_pair": args.runs,
+        "machine": machine_info(),
+        "results": results,
+    }
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(f"NFR-008 benchmark: {len(pairs)} pairs x {args.runs} runs (+1 warm-up each)")
+        for key, value in report["machine"].items():  # type: ignore[attr-defined]
+            print(f"  {key}: {value}")
+        for r in results:
+            print(f"- {r['workload']} ({r['samples']} samples)")
+            print(
+                f"    min {r['min_s'] * 1000:.2f} ms  median {r['median_s'] * 1000:.2f} ms  "
+                f"p95 {r['p95_s'] * 1000:.2f} ms  max {r['max_s'] * 1000:.2f} ms"
+            )
+            print(
+                f"    within 2 s: {r['fraction_within_2s'] * 100:.1f}% -> "
+                f"{'meets' if r['meets_nfr008_on_this_machine'] else 'MISSES'} the proposed "
+                "target on this machine"
+            )
+            if r["non_complete"]:
+                print(f"    non-COMPLETE results: {r['non_complete']}")
+        print("Measured on one machine; not a general performance claim.")
+    return 0 if all(r["meets_nfr008_on_this_machine"] for r in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

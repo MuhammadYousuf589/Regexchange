@@ -2,7 +2,7 @@
 2026-11-14: Scope APPROVED as written (APPROVAL.md). Local git repo (no remote).
 Environment: Python 3.15.2, git 2.55.0, Claude Code 2.1.323.
 T01 COMPLETED (local evidence docs/evidence/T01.md; CI NOT_RUN, ISS-002).
-T02-T07 COMPLETED (QA 395/441/349/93/153/101). T09 NOT_STARTED.
+T02-T07 COMPLETED (QA 395/441/349/93/153/101). T09 local parts COMPLETED, CI NOT RUN (see end of file).
 T07 (loopback HTTP API, worker, serve): evidence docs/evidence/T07.md.
 T08 COMPLETED with limits (see T08e entry below; history follows). T08a (UI foundation) COMPLETED: evidence docs/evidence/T08a.md. Full suite
 (default order, includes browser): 3305 passed, 3 skipped (2 POSIX FIFO, 1 POSIX permission bits), 443 s.
@@ -30,9 +30,18 @@ field the user was already typing in (dialogs.js now restores focus only when it
 T08 umbrella (T08a-T08e) COMPLETED with limits: Chrome/Windows only at 1280x900 headless, no screen reader, no
 axe, UI vs CLI equivalence checked only for the journey pairs, no independent reviewer pass on the T08d/T08e
 tests or the dialogs.js fix (QA wrote, MAIN verified). Observation: 16-connection server cap (ISS-023).
-Open: T09 (next). AUDIT-9: one wall-clock test (tests/qa/test_t04_acceptance.py, 2000-state DFA under 1 s) flaked once
-under load; fix in T09.
-Not verified: Linux/other Python and non-Chrome browsers (T09 CI), screen reader and axe runs, clean wheel
-install of the UI. The console launcher regex-change.exe ran on this machine (ISS-012 not reproduced); open
-until CI/clean install.
+2026-11-15: T09 local parts COMPLETED (evidence docs/evidence/T09.md; results are MAIN/devops runs).
+Gates (ruff, format, mypy src, pip check, verify, git diff --check) exit 0; full pytest 3474 passed, 0 failed,
+3 skipped (POSIX only), exit 0. AUDIT-9 RESOLVED: perf tests use Budget(clock=lambda: 0.0) because Budget()
+has a real 2 s deadline that tripped under load; 41 timing tests x5 under 32 busy loops all passed. Clean
+install (devops, temp dir): build exit 0, wheel-only venv exit 0, pip check 0, wheel 55 entries with 26 static
+files and no tests, sdist 72 entries, installed launcher and serve work, scripts/wheel_smoke.py 23 PASS.
+NFR-008 benchmark (18 pairs, one Windows 11 / 16-CPU / CPython 3.15.2 machine, own corpus): in-process p95
+3.32 ms, HTTP p95 140 ms, 100% within 2 s; not a general performance claim.
+CI workflow rewritten (quality 3 OS x Python 3.12-3.15, package 3 OS x 3.12/3.15) but NEVER RUN: no remote,
+no push permission. YAML syntax only checked. Linux, macOS, Python 3.12-3.14 and bundled Chromium unverified.
+Still open for T09: CI run, independent review of T09 changes, final audit-report refresh, release-check.
+Not verified: Linux/other Python and non-Chrome browsers (needs the CI run), screen reader and axe runs.
+ISS-012: launcher ran again with no WinError 4551; not reproduced locally, confirm on a CI Windows job.
+No LICENSE file exists in the repository.
 Accepted T07 limitations: ISS-015..018. ISS-014 RESOLVED (HTTP codes documented in API.md).

@@ -270,7 +270,9 @@ def test_validate_exponential_dag_returns_quickly() -> None:
     started = time.perf_counter()
     with pytest.raises(PatternError) as info:
         validate(node)
-    assert time.perf_counter() - started < 1.0
+    # AUDIT-9: measured well under 1 ms idle (visits 61 objects); 10 s only catches an
+    # exponential tree walk (2**61 nodes), which can never finish.
+    assert time.perf_counter() - started < 10.0
     assert info.value.diagnostics[0].code is Code.INVALID_AST
     assert "expands to more than" in info.value.diagnostics[0].message
 

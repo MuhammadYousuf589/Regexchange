@@ -216,3 +216,14 @@ These pick one reading of ambiguous approved text; none changes approved semanti
   the closed dialog. The close event is queued, so an unconditional opener.focus() could take focus from a field
   the user had already reached (defect D-T08e-1). No independent reviewer pass on this fix; the regression
   test fails on the old handler and passes on the new one (MAIN verified).
+## T09 decisions (local parts; recorded by the documentation engineer from MAIN's report, 2026-11-15)
+- D-088 (T09) CI installs `pip install -e ".[dev]"` without requirements-dev.lock, so it resolves the newest
+  compatible versions; the lock was frozen on Windows/Python 3.15 and may not install on 3.12 or Linux
+  (ISS-002). The cost is that CI is not reproducible against the lock; add `-c requirements-dev.lock` for a
+  pinned run. CI has not run, so neither choice is verified.
+- D-089 (T09) The NFR-008 benchmark step in CI is non-gating (continue-on-error) because NFR-008 is a proposed
+  target to be judged on a documented machine, and hosted runners are not that machine. The benchmark's own
+  pass rule is the p95 of all samples against 2 s.
+- D-090 (T09) Performance tests use Budget(clock=lambda: 0.0). Budget() has a real 2 s deadline (not raisable
+  above 2.0, D-030), which fails these tests under CPU load for reasons unrelated to what they check. A
+  constant clock is a legitimate clock (D-032). Wall-clock guards are 10-20 s, best of 3, and state-count and equivalence assertions are unchanged.

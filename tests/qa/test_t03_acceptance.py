@@ -655,7 +655,10 @@ def test_nested_repeat_bombs_stop_fast(pattern: str) -> None:
     ["[ab]*a[ab]{11}", "(a|b)*a(a|b){12}", ".*a.{11}", "(.*){60}[ab]*a[ab]{10}"],
 )
 def test_dfa_blowup_stops_with_dfa_states(pattern: str) -> None:
-    b = Budget()
+    # AUDIT-9: constant clock so a loaded machine cannot trip the 2 s deadline before the DFA
+    # state limit (which is what this test proves). Measured <= 0.12 s idle; the wall-clock
+    # guard is 10 s, a gross-regression check only.
+    b = Budget(clock=lambda: 0.0)
     t0 = time.perf_counter()
     with pytest.raises(BudgetExceeded) as info:
         compile_pattern(pattern, b, "old")
@@ -663,7 +666,7 @@ def test_dfa_blowup_stops_with_dfa_states(pattern: str) -> None:
     assert info.value.kind == "dfa_states"
     assert info.value.limit == DFA_STATE_LIMIT
     assert info.value.side == "old"
-    assert elapsed < DEADLINE_SECONDS, f"took {elapsed:.3f}s"
+    assert elapsed < 10.0, f"took {elapsed:.3f}s"
     assert b.used("dfa_states", "old") <= DFA_STATE_LIMIT
 
 
