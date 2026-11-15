@@ -7,3 +7,6 @@
 *.whl binary
 *.png binary
 *.ico binary
+
+# run.bat is executed by cmd.exe, whose goto/label handling is unreliable with LF-only files.
+run.bat text eol=crlf

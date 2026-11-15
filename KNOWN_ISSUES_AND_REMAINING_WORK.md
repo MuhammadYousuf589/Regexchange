@@ -38,3 +38,9 @@ started; that is obsolete. Current state: T01-T08 complete (T08 with limits), T0
   or different budget)**, ISS-035 leftover processes from an earlier session.
 - Blockers B1-B4 above are unchanged and still need the user. ISS-034 is added to the conditions:
   the fresh-dependency full run is not green (1 failed).
+
+## Local-use finalization (2026-11-15)
+The user chose to finalize for local use only. B1-B5 remain open as public-release conditions and do not
+block local use on this Windows computer. Launcher limits: a real double-click, the browser tab actually
+opening and closing the window with its X button were not tested automatically; `regex-change.exe` may be
+blocked by Application Control (ISS-012), which run.bat avoids by using `python -m regex_change`.

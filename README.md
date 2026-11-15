@@ -5,6 +5,11 @@ It is not PCRE compatible (see docs/LANGUAGE_SPEC.md for the supported syntax; u
 syntax gets a diagnostic). Implemented through task T08; T09 (release validation) is in progress
 and the CI workflow has not been run (docs/PROJECT_STATUS.md, docs/evidence/T09.md).
 
+## Quick start (local use)
+Double-click `run.bat` in this folder. It starts the web interface on http://127.0.0.1:8765/
+and opens your browser; press Ctrl+C in its window to stop. Step-by-step instructions,
+CLI examples and troubleshooting are in HOW_TO_RUN.md.
+
 ## Install and run
 Requires Python 3.12+ (developed and tested on Windows with Python 3.15.2 only).
 From this folder:

@@ -59,3 +59,13 @@ scripts/ checked separately: 14 low lint findings, no unsafe subprocess use (ISS
 Fresh no-lock venv (fastapi 0.163.0) clean full run: 3478 passed, 1 failed, 3 skipped, 0 errors; the failure is the near-budget
 timing test under background load (ISS-034, medium, product behaviour correct). An earlier run in that venv was contaminated
 by concurrent mutation checks and is not counted. CI, Linux, macOS, Python 3.12-3.14, non-Chrome browsers, screen readers: NOT RUN.
+2026-11-15: LOCAL-USE FINALIZATION (user decision: finalize for local use only; public-release blockers stay open and documented).
+Added run.bat (double-click launcher, CRLF via .gitattributes), scripts/run_local.py (stdlib helper: environment check, duplicate-
+server and busy-port detection, starts `python -m regex_change serve`, opens the default browser when ready, clean Ctrl+C stop),
+HOW_TO_RUN.md and a README quick-start pointer. No production code, engine, limits or tests changed.
+Launcher verified through cmd.exe by a scratch harness: 12/12 checks from the project folder and 12/12 from a path with spaces and
+parentheses (start, banner URL, GET /, compare, 422 on invalid pattern, duplicate launch, Ctrl+Break stop, port freed, no leftover
+processes, busy port exit 2, invalid port exit 2); missing .venv and missing packages give instructions and exit 3.
+Not verified: a real double-click, the browser tab actually opening, closing the window with its X button.
+Browser suite after the launcher work: a first run under heavy machine load took 40 min with 3 timeout failures (contaminated, not
+counted; the 3 tests then passed alone, 15 passed); clean rerun `pytest tests/browser`: 219 passed, 0 failed, exit 0, 305 s (Chrome 157).
