@@ -50,3 +50,12 @@ Accepted T07 limitations: ISS-015..018. ISS-014 RESOLVED (HTTP codes documented 
 code review PASS and security audit PASS (no high/medium); requirements audit NOT RELEASE-READY (CI NOT RUN, FR-009 fallback, LICENSE).
 Launcher exe in a fresh temp venv blocked again by Application Control (ISS-012). Fixed: benchmark empty-corpus crash; stale docs and the five root reports.
 Blockers for unconditional release need the user: CI/remote or waiver, ISS-019 decision, LICENSE.
+2026-11-15: RELEASE VERIFICATION (resumed session, MAIN; docs/FINAL_ENGINEERING_REPORT.md): decision stays CONDITIONAL PASS.
+No agent session from the earlier run was still alive; prior MAIN/DevOps results at fd4d902 reused (code unchanged since ba721c3).
+Re-run at HEAD: ruff, format, mypy src, pip check, verify.py, check_environment.py exit 0; pip-audit no known vulnerabilities.
+Benchmark empty-sample fix verified (clear exit 1; --runs 0 rejected; normal run p95 3.56 ms). Worker-timeout docs match code (5 s).
+scripts/ checked separately: 14 low lint findings, no unsafe subprocess use (ISS-032). New tests/browser/test_release_hostile_labels.py
+(2 passed, mutation-checked) closes ISS-006. Independent code review PASS, 10 low findings (ISS-033).
+Fresh no-lock venv (fastapi 0.163.0) clean full run: 3478 passed, 1 failed, 3 skipped, 0 errors; the failure is the near-budget
+timing test under background load (ISS-034, medium, product behaviour correct). An earlier run in that venv was contaminated
+by concurrent mutation checks and is not counted. CI, Linux, macOS, Python 3.12-3.14, non-Chrome browsers, screen readers: NOT RUN.

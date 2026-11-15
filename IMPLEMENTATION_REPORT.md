@@ -35,3 +35,8 @@ witnesses. It runs locally as a CLI and as a loopback web app (`regex-change ser
 CI/Linux/macOS/other Python versions/other browsers/screen readers are unverified. FR-009 has no
 table fallback for omitted stages. No LICENSE. No memory cap on the worker. See
 KNOWN_ISSUES_AND_REMAINING_WORK.md and RELEASE_READINESS in `docs/FINAL_ENGINEERING_REPORT.md`.
+
+## Release verification update (2026-11-15)
+No production code changed. Added `tests/browser/test_release_hostile_labels.py` (closes ISS-006).
+Full results and the decision are in TESTING_AND_VERIFICATION_REPORT.md section 6 and
+`docs/FINAL_ENGINEERING_REPORT.md`.

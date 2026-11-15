@@ -30,3 +30,11 @@ started; that is obsolete. Current state: T01-T08 complete (T08 with limits), T0
 
 ## Remaining work, in order
 1. User decisions B1-B3. 2. Run CI on Linux/Windows/macOS and fix whatever it finds. 3. Confirm ISS-012 on a Windows CI job. 4. Add the omitted-stage table fallback if approved. 5. Add the two missing UI tests. 6. Pin Action SHAs and consider a dependency lock/constraints file. 7. Screen-reader and axe pass.
+
+## Release verification update (2026-11-15, resumed session)
+- Closed: ISS-006 (hostile graph labels now browser-tested). ISS-031 resolved for fastapi 0.163.0 on Windows only.
+- New: ISS-032 scripts/ lint (low), ISS-033 independent-review lows (low), **ISS-034 near-budget timing
+  test fails under background load (medium, test robustness; product correct; user decision: weaker test
+  or different budget)**, ISS-035 leftover processes from an earlier session.
+- Blockers B1-B4 above are unchanged and still need the user. ISS-034 is added to the conditions:
+  the fresh-dependency full run is not green (1 failed).

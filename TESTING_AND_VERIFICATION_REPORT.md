@@ -42,3 +42,28 @@ CI (all of it); Linux; macOS; Python 3.12, 3.13, 3.14; Firefox; Safari; WebKit; 
 - No end-to-end trace test of a witness longer than 4096 characters.
 - T08d/T08e tests and the T09 changes had no independent reviewer pass beyond this release-check's static review.
 - CI installs unpinned dependency floors; the suite was not shown to pass on every resolvable version (ISS-031: a fresh install got fastapi 0.163.0; the dev venv has 0.162.7. DevOps's clean-clone pytest run used the dev venv).
+
+## 6. Release verification (resumed session, 2026-11-15, HEAD `fd4d902` + one new test file)
+Same machine: Windows 11 Home 10.0.26300, CPython 3.15.2, Chrome 157, Playwright 1.65.2. Run by MAIN.
+Earlier MAIN/DevOps full runs (3477 passed, 3 skipped) were reused: no code changed after `ba721c3`.
+
+| Check | Environment | Result |
+|---|---|---|
+| `ruff check .`, `ruff format --check .`, `mypy src`, `pip check` | dev `.venv` | all exit 0 (60 files formatted, 23 typed) |
+| `scripts/verify.py`, `scripts/check_environment.py` | dev `.venv` | exit 0 |
+| `python -m pip_audit` | dev `.venv` | "No known vulnerabilities found" (regex-change itself not on PyPI, skipped), exit 0 |
+| ruff (project rules, `--isolated`) on `scripts/` | dev `.venv` | exit 1: 14 low findings, 4 files unformatted (ISS-032); no shell=True/eval/exec |
+| `mypy --strict` on `scripts/*.py` | dev `.venv` | 2 unused `type: ignore` notes (ISS-032) |
+| `benchmark.summarize('x', [])` / `--runs 0` / `--runs 2 --no-http` | dev `.venv` | clear message exit 1 / argparse exit 2 / exit 0, p95 3.56 ms, 36/36 COMPLETE within 2 s |
+| Worker-timeout docs vs code | read | API.md, SRS, README, web.py and worker.py all say 5 s, INCONCLUSIVE "worker timeout" |
+| `tests/browser/test_release_hostile_labels.py` | dev `.venv`, real Chrome | 2 passed; fails under two mutations of automata.js (strip `<>`; decode `&lt`), both reverted with `git checkout` |
+| Full `pytest` in fresh no-lock venv (fastapi 0.163.0) run 1 | scratch venv | **contaminated, not counted**: MAIN's mutation checks edited automata.js during it (2 static-asset failures) |
+| Full `pytest` in fresh no-lock venv, run 2 (clean) | scratch venv | **3478 passed, 1 failed, 3 skipped, 0 errors, 750 s**; failure = ISS-034 timing test |
+| Re-run of the 3 run-1 failures, then near-budget test x5 | scratch venv, quiet | 3 passed; 5/5 passed (1.5-2.2 s each) |
+| `tests/unit` subset | scratch venv | 1123 passed, 16 s |
+| Near-budget pair timing, idle, 8 runs; with 2M/6M live objects | dev `.venv` | 1.20-1.73 s; 1.13-1.32 s (GC ruled out) |
+
+Independent code review (read-only agent) of the new test, the D-T08e-1 dialog fix and the T08d/T08e
+tests: **PASS**, no critical/high/medium, 10 low findings (ISS-033; F1 fixed in the new test before freezing).
+Not run in this session: CI, Linux, macOS, Python 3.12-3.14, Firefox/Safari/WebKit, screen readers,
+axe/Lighthouse, a new wheel build (src unchanged since the DevOps build), >4096-character witness trace.

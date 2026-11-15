@@ -25,3 +25,7 @@ The detailed per-task log is `docs/CHANGELOG.md`; evidence per task is in `docs/
 Release-check edits (2026-11-15, see commits after `c8b85b2`): benchmark no longer crashes on an empty
 corpus; stale docs corrected (headers, traceability NFR-001/002/003 and FR-012, status lines); five
 root reports refreshed.
+
+Release verification (2026-11-15, resumed session): one new test file
+`tests/browser/test_release_hostile_labels.py`; documentation updates only otherwise. No production
+code, architecture or approved semantics changed.
