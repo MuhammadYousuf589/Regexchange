@@ -1,4 +1,4 @@
-# ASCII full-match dialect v1 — PROPOSED normative contract
+# ASCII full-match dialect v1 — APPROVED 2026-11-14 normative contract (docs/APPROVAL.md)
 Alphabet ASCII 0..127. Literal pattern characters printable ASCII 32..126; controls escaped.
 Inputs may contain all ASCII but no Unicode. Case-sensitive whole-string match, no flags.
 Whitespace in patterns is literal. Empty pattern/group/alternative denotes epsilon.

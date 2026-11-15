@@ -45,3 +45,8 @@ Not verified: Linux/other Python and non-Chrome browsers (needs the CI run), scr
 ISS-012: launcher ran again with no WinError 4551; not reproduced locally, confirm on a CI Windows job.
 No LICENSE file exists in the repository.
 Accepted T07 limitations: ISS-015..018. ISS-014 RESOLVED (HTTP codes documented in API.md).
+2026-11-15: RELEASE-CHECK performed (docs/FINAL_ENGINEERING_REPORT.md): decision CONDITIONAL PASS. MAIN full suite 3477 passed,
+3 skipped, exit 0; DevOps clean-clone run identical; gates, build, wheel-only install, benchmark and live HTTP probes OK. Independent static
+code review PASS and security audit PASS (no high/medium); requirements audit NOT RELEASE-READY (CI NOT RUN, FR-009 fallback, LICENSE).
+Launcher exe in a fresh temp venv blocked again by Application Control (ISS-012). Fixed: benchmark empty-corpus crash; stale docs and the five root reports.
+Blockers for unconditional release need the user: CI/remote or waiver, ISS-019 decision, LICENSE.

@@ -1,5 +1,5 @@
 # Task plan
-All initially NOT_STARTED. T01 blocked until consolidated scope approval.
+Scope approved 2026-11-14 (docs/APPROVAL.md). Per-task state: docs/PROJECT_STATUS.md.
 Every task includes implementation, relevant tests, review/fix loop, evidence, traceability
 and mentor handoff. Main conversation alone verifies completion. No calendar promises.
 Statuses NOT_STARTED, IN_PROGRESS, IN_REVIEW, TESTING, BLOCKED, COMPLETED.

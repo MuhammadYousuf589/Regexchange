@@ -1,4 +1,4 @@
-# SRS v0.1 — PROPOSED, approval required
+# SRS v0.1 — APPROVED 2026-11-14 (docs/APPROVAL.md)
 IEEE 29148-style requirements; no certification claim.
 Purpose: implementation-ready local regex change analyzer.
 Normative semantics: LANGUAGE_SPEC.md. Interfaces: architecture/API.md.

@@ -1,5 +1,5 @@
 # Verification strategy
-No application tests have run; environment verification is not application verification.
+Application tests exist and run locally (see docs/PROJECT_STATUS.md and docs/evidence/ for actual counts); environment verification is not application verification. CI has never run.
 Hand-checked fixtures: acceptance-cases.json. Compare CLI/HTTP and all core representations.
 Independent oracle: generate small ASTs over {a,b}, enumerate strings length 0..5; compare
 NFA, DFA, minimized DFA and translated common subset using Python re.fullmatch with ASCII.

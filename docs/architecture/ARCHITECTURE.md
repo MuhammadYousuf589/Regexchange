@@ -1,4 +1,4 @@
-# Architecture v0.1 — PROPOSED
+# Architecture v0.1 — APPROVED 2026-11-14 (docs/APPROVAL.md)
 Layered Python monolith: pure core, CLI adapter, FastAPI loopback adapter, vanilla JS UI.
 Core pipeline: lexer -> recursive-descent AST -> validation -> Thompson NFA -> subset DFA
 -> partition-refinement minimization -> product BFS -> report/traces/case export.
