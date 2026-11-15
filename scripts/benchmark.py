@@ -84,6 +84,8 @@ Sample = tuple[float, str]  # (seconds, status)
 
 
 def summarize(name: str, samples: list[Sample]) -> dict[str, Any]:
+    if not samples:
+        raise SystemExit(f"benchmark failed: workload {name!r} produced no valid samples")
     times = [t for t, _ in samples]
     complete_fast = sum(1 for t, status in samples if status == "COMPLETE" and t <= TARGET_SECONDS)
     within = complete_fast / len(samples)
