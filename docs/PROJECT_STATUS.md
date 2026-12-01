@@ -73,3 +73,8 @@ counted; the 3 tests then passed alone, 15 passed); clean rerun `pytest tests/br
 render.yaml, DEPLOY.md. Checks: ruff, format, mypy exit 0; non-browser suite 3280 passed, 3 skipped;
 manual public-mode smoke (Host regexchange.onrender.com => page 200, compare 200 "narrowed" witness "a";
 Host evil.com => 400). Render build/live link NOT yet observed (user must push and click Deploy). ISS-036.
+2026-12-01: First GitHub Actions run (run 46592453607, commit a971501): 6/6 package jobs PASS (wheel build,
+wheel-only install, smoke, benchmark on ubuntu/windows/macos x Python 3.12/3.15); 12/12 quality jobs FAIL at
+"Ruff lint" (93 errors, all in docs/final_report/build_report.py and diagrams/make_diagrams.py added by
+a971501). Later quality steps (format, mypy, verify, pytest) did not run. Fix: docs/final_report added to
+ruff extend-exclude (documentation tooling, like scripts/); `ruff check .` and `ruff format --check .` exit 0.

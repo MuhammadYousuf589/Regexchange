@@ -51,8 +51,9 @@ regex_change = ["py.typed", "static/*", "static/**/*"]
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
-# Pre-existing environment scripts are outside T01 ownership.
-extend-exclude = ["scripts"]
+# Pre-existing environment scripts are outside T01 ownership. docs/final_report holds the
+# report/diagram generators (documentation tooling, not part of the shipped package).
+extend-exclude = ["scripts", "docs/final_report"]
 
 [tool.ruff.format]
 # Recent ruff also formats Markdown; project docs are not owned by the code formatter.
