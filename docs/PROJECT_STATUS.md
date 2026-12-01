@@ -69,3 +69,7 @@ processes, busy port exit 2, invalid port exit 2); missing .venv and missing pac
 Not verified: a real double-click, the browser tab actually opening, closing the window with its X button.
 Browser suite after the launcher work: a first run under heavy machine load took 40 min with 3 timeout failures (contaminated, not
 counted; the 3 tests then passed alone, 15 passed); clean rerun `pytest tests/browser`: 219 passed, 0 failed, exit 0, 305 s (Chrome 157).
+2026-12-01: Public demo hosting added on user request (APPROVAL.md scope change, D-091): `serve --public`,
+render.yaml, DEPLOY.md. Checks: ruff, format, mypy exit 0; non-browser suite 3280 passed, 3 skipped;
+manual public-mode smoke (Host regexchange.onrender.com => page 200, compare 200 "narrowed" witness "a";
+Host evil.com => 400). Render build/live link NOT yet observed (user must push and click Deploy). ISS-036.

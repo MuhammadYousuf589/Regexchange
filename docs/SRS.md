@@ -53,7 +53,8 @@ No ER diagram or database/API authentication needed for a nonpersistent loopback
 ## Reliability/deployment
 Structured syntax/unsupported/limit/internal errors; no stack traces in HTTP.
 Kill and join over-budget worker, return honest status. No persisted jobs or recovery service.
-Wheel includes static UI; local serve command only. No production hosting/deployment.
+Wheel includes static UI; local serve command. Change 2026-12-01 (APPROVAL.md, D-091): optional
+`serve --public` demo hosting on Render (render.yaml); no other production hosting/deployment.
 ## Exclusions/future
 No Unicode, backreferences, lookarounds, flags, capture extraction, search mode, anchors,
 ReDoS analysis, native-code backend, AI integration, shared users or cloud hosting.

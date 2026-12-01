@@ -227,3 +227,11 @@ These pick one reading of ambiguous approved text; none changes approved semanti
 - D-090 (T09) Performance tests use Budget(clock=lambda: 0.0). Budget() has a real 2 s deadline (not raisable
   above 2.0, D-030), which fails these tests under CPU load for reasons unrelated to what they check. A
   constant clock is a legitimate clock (D-032). Wall-clock guards are 10-20 s, best of 3, and state-count and equivalence assertions are unchanged.
+## Public demo hosting (2026-12-01, user-requested scope change, APPROVAL.md)
+- D-091 `serve --public`: binds 0.0.0.0; port from --port, else PORT, else 8765; allowed hosts from
+  REGEX_CHANGE_PUBLIC_HOSTS (comma list) else RENDER_EXTERNAL_HOSTNAME; none => usage error (exit 2).
+  Host names are validated (lower-case DNS names, no port/scheme/wildcard). The guard additionally accepts
+  exactly those Host values and Origin https://<name>; every other check (body cap, Content-Type,
+  Sec-Fetch-Site, worker slot and timeout, CSP) is unchanged. proxy_headers stay off. Without --public the
+  server is byte-for-byte the old loopback server. Hosting target Render (render.yaml, free plan, Python
+  3.12.8); Vercel rejected because the spawn-per-request worker needs an always-running server.

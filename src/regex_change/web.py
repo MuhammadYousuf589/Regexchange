@@ -101,7 +101,7 @@ import signal
 import socket
 import sys
 import time
-from collections.abc import Awaitable, Callable, Mapping, MutableMapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, MutableMapping, Sequence
 from importlib import resources
 from types import FrameType
 from typing import Annotated, Any, Final
@@ -149,6 +149,7 @@ __all__ = [
 ]
 
 HOST: Final = "127.0.0.1"
+PUBLIC_BIND_HOST: Final = "0.0.0.0"  # noqa: S104 - only with ``serve --public`` (D-091)
 MAX_BODY_BYTES: Final = 32 * 1024
 BODY_READ_TIMEOUT_SECONDS: Final = 10.0
 HEADER_TIMEOUT_SECONDS: Final = 10.0
@@ -402,6 +403,35 @@ def _allowed_origins(port: int) -> frozenset[str]:
     return frozenset(f"http://{host}" for host in _allowed_hosts(port))
 
 
+def check_public_hosts(hosts: Iterable[str]) -> tuple[str, ...]:
+    """Validate public host names for ``serve --public`` (D-091).
+
+    Each name must be a plain lower-case DNS name such as ``app.onrender.com``: ASCII
+    letters, digits, ``-`` and ``.`` only, no port, no scheme, no wildcard.
+    """
+    result: list[str] = []
+    for raw in hosts:
+        name = raw.strip().lower()
+        labels = name.split(".")
+        if (
+            not name
+            or len(name) > 253
+            or len(labels) < 2
+            or any(
+                not label
+                or len(label) > 63
+                or label[0] == "-"
+                or label[-1] == "-"
+                or not all(c.isascii() and (c.isalnum() or c == "-") for c in label)
+                for label in labels
+            )
+        ):
+            raise ValueError(f"invalid public host name: {raw!r}")
+        if name not in result:
+            result.append(name)
+    return tuple(result)
+
+
 def _is_json_content_type(values: list[str]) -> bool:
     if len(values) != 1:
         return False
@@ -420,10 +450,10 @@ def _is_json_content_type(values: list[str]) -> bool:
 class _Guard:
     """Host/Origin/Content-Type checks, pre-parse body cap and security headers."""
 
-    def __init__(self, app: ASGIApp, port: int) -> None:
+    def __init__(self, app: ASGIApp, port: int, public_hosts: tuple[str, ...] = ()) -> None:
         self._app = app
-        self._hosts = _allowed_hosts(port)
-        self._origins = _allowed_origins(port)
+        self._hosts = _allowed_hosts(port) | frozenset(public_hosts)
+        self._origins = _allowed_origins(port) | frozenset(f"https://{h}" for h in public_hosts)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -579,14 +609,18 @@ def _checked_port(port: object) -> int:
     return port
 
 
-def create_app(port: int) -> ASGIApp:
+def create_app(port: int, public_hosts: Iterable[str] = ()) -> ASGIApp:
     """Build the ASGI application for a server listening on ``127.0.0.1:port``.
 
     ``port`` is needed for the exact Host/Origin checks. The returned callable is the
     FastAPI app wrapped in the guard; the FastAPI instance is available as
     ``create_app(port).app`` (for ``dependency_overrides`` in tests).
+
+    ``public_hosts`` (``serve --public`` only, D-091) additionally accepts requests whose
+    Host is exactly one of those names and browser POSTs whose Origin is ``https://<name>``.
     """
     port = _checked_port(port)
+    public = check_public_hosts(public_hosts)
     index = _index_html()
     dialect = canonical_dumps(_dialect_payload())
     api = FastAPI(
@@ -653,34 +687,38 @@ def create_app(port: int) -> ASGIApp:
     async def export(request: Request, runner: Annotated[Runner, Depends(get_runner)]) -> Response:
         return await handle(request, runner, "export", CompareRequest)
 
-    return _GuardedApp(api, port)
+    return _GuardedApp(api, port, public)
 
 
 class _GuardedApp(_Guard):
     """The guard plus a handle on the wrapped FastAPI app."""
 
-    def __init__(self, app: FastAPI, port: int) -> None:
-        super().__init__(app, port)
+    def __init__(self, app: FastAPI, port: int, public_hosts: tuple[str, ...] = ()) -> None:
+        super().__init__(app, port, public_hosts)
         self.app = app
 
 
 # --------------------------------------------------------------------------- server
 
 
-def bind_socket(port: int) -> socket.socket:
+def bind_socket(port: int, host: str = HOST) -> socket.socket:
     """Open the listening socket on 127.0.0.1 (``OSError`` if the port is unavailable).
+
+    ``host`` may only be :data:`HOST` or :data:`PUBLIC_BIND_HOST` (``serve --public``).
 
     On Windows ``SO_EXCLUSIVEADDRUSE`` stops another program from binding the same port;
     elsewhere ``SO_REUSEADDR`` only allows rebinding past TIME_WAIT.
     """
     port = _checked_port(port)
+    if host not in (HOST, PUBLIC_BIND_HOST):
+        raise ValueError("host must be 127.0.0.1 or 0.0.0.0")
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         if sys.platform == "win32":
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         else:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.bind((HOST, port))
+        sock.bind((host, port))
     except BaseException:
         sock.close()
         raise
@@ -787,10 +825,10 @@ def configure_logging() -> None:
         root.addHandler(_SafeStderrHandler(logging.WARNING))
 
 
-def server_config(port: int) -> uvicorn.Config:
+def server_config(port: int, public_hosts: Iterable[str] = ()) -> uvicorn.Config:
     """The uvicorn configuration used by :func:`run_server` (also used by tests)."""
     return uvicorn.Config(
-        create_app(port),
+        create_app(port, public_hosts),
         host=HOST,
         port=port,
         loop="asyncio",
@@ -809,7 +847,7 @@ def server_config(port: int) -> uvicorn.Config:
     )
 
 
-def run_server(sock: socket.socket, port: int) -> None:
+def run_server(sock: socket.socket, port: int, public_hosts: Iterable[str] = ()) -> None:
     """Serve on ``sock`` until stopped; a stop signal ends with ``KeyboardInterrupt``.
 
     uvicorn handles Ctrl-C (and SIGTERM / Ctrl-Break) by shutting down gracefully and then
@@ -817,7 +855,7 @@ def run_server(sock: socket.socket, port: int) -> None:
     caller sees one clean way to stop.
     """
     configure_logging()
-    server = uvicorn.Server(server_config(port))
+    server = uvicorn.Server(server_config(port, public_hosts))
     extra = [signal.SIGTERM]
     if sys.platform == "win32":
         extra.append(signal.SIGBREAK)

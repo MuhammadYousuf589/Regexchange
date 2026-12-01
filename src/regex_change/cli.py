@@ -6,7 +6,7 @@ Synopsis (docs/architecture/API.md)::
     regex-change trace --pattern PATTERN --input TEXT [--json]
     regex-change export --old PATTERN --new PATTERN --output FILE [--force]
     regex-change check-cases FILE
-    regex-change serve [--port PORT]
+    regex-change serve [--port PORT] [--public]
 
 ``serve`` starts the local web adapter (:mod:`regex_change.web`, D-015) on
 ``http://127.0.0.1:PORT/`` (default port :data:`DEFAULT_PORT` = 8765). The host is fixed
@@ -742,21 +742,68 @@ def _port(text: str) -> int:
     return int(text)
 
 
+def _public_settings(port: int | None) -> tuple[int, tuple[str, ...]]:
+    """Port and host names for ``serve --public`` (D-091), read from the environment.
+
+    Hosts: ``REGEX_CHANGE_PUBLIC_HOSTS`` (comma-separated), else ``RENDER_EXTERNAL_HOSTNAME``
+    (set automatically by Render). Port: ``--port``, else ``PORT``, else the default.
+    """
+    from . import web
+
+    raw = os.environ.get("REGEX_CHANGE_PUBLIC_HOSTS") or os.environ.get(
+        "RENDER_EXTERNAL_HOSTNAME", ""
+    )
+    try:
+        hosts = web.check_public_hosts(part for part in raw.split(",") if part.strip())
+    except ValueError as exc:
+        raise _Failure(EXIT_INVALID, f"{PROG}: error: {exc}") from None
+    if not hosts:
+        raise _Failure(
+            EXIT_INVALID,
+            f"{PROG}: error: --public needs REGEX_CHANGE_PUBLIC_HOSTS "
+            "(or RENDER_EXTERNAL_HOSTNAME) to name the public host",
+        )
+    if port is None:
+        env_port = os.environ.get("PORT")
+        if env_port is None:
+            port = DEFAULT_PORT
+        else:
+            try:
+                port = _port(env_port)
+            except argparse.ArgumentTypeError:
+                raise _Failure(
+                    EXIT_INVALID, f"{PROG}: error: PORT must be an integer from 1 to 65535"
+                ) from None
+    return port, hosts
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
-    port: int = args.port
     from . import web  # the web stack is only needed here
 
+    hosts: tuple[str, ...] = ()
+    if args.public:
+        port, hosts = _public_settings(args.port)
+        bind = web.PUBLIC_BIND_HOST
+    else:
+        port = DEFAULT_PORT if args.port is None else args.port
+        bind = web.HOST
     try:
-        sock = web.bind_socket(port)
+        sock = web.bind_socket(port, bind)
     except OSError as exc:
         raise _Failure(
             EXIT_INVALID,
-            f"{PROG}: error: cannot listen on {web.HOST}:{port} "
+            f"{PROG}: error: cannot listen on {bind}:{port} "
             f"(port in use or not permitted): {_os_reason(exc)}",
         ) from None
-    _say(sys.stderr, f"{PROG}: serving http://{web.HOST}:{port}/ (press Ctrl-C to stop)")
+    if hosts:
+        _say(sys.stderr, f"{PROG}: public mode on {bind}:{port} for https://{hosts[0]}/")
+    else:
+        _say(sys.stderr, f"{PROG}: serving http://{web.HOST}:{port}/ (press Ctrl-C to stop)")
     try:
-        web.run_server(sock, port)
+        if hosts:
+            web.run_server(sock, port, hosts)
+        else:
+            web.run_server(sock, port)
     except KeyboardInterrupt:
         pass
     except SystemExit:  # uvicorn exits this way if its startup fails
@@ -817,9 +864,17 @@ def _build_parser() -> _Parser:
     serve.add_argument(
         "--port",
         type=_port,
-        default=DEFAULT_PORT,
+        default=None,
         metavar="PORT",
         help=f"TCP port on 127.0.0.1 (default {DEFAULT_PORT})",
+    )
+    serve.add_argument(
+        "--public",
+        action="store_true",
+        help=(
+            "hosting mode (e.g. Render): listen on 0.0.0.0, port from PORT, accept only the "
+            "host named by REGEX_CHANGE_PUBLIC_HOSTS or RENDER_EXTERNAL_HOSTNAME"
+        ),
     )
     serve.set_defaults(handler=_cmd_serve)
     return parser

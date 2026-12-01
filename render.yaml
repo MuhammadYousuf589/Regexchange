@@ -1,0 +1,12 @@
+# Render Blueprint for the public demo (D-091). Local use is unchanged: run.bat / serve.
+# Render sets PORT and RENDER_EXTERNAL_HOSTNAME automatically; `serve --public` reads them.
+services:
+  - type: web
+    name: regexchange
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: python -m regex_change serve --public
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"

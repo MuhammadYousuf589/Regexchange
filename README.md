@@ -10,6 +10,12 @@ Double-click `run.bat` in this folder. It starts the web interface on http://127
 and opens your browser; press Ctrl+C in its window to stop. Step-by-step instructions,
 CLI examples and troubleshooting are in HOW_TO_RUN.md.
 
+## Online demo (Render, one click)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MuhammadYousuf589/Regexchange)
+
+Push to GitHub, click the button, press Apply; Render gives the live link. Details and limits:
+DEPLOY.md. Vercel is not supported (needs an always-running Python server).
+
 ## Install and run
 Requires Python 3.12+ (developed and tested on Windows with Python 3.15.2 only).
 From this folder:
@@ -23,7 +29,7 @@ Command line (`regex-change` or `python -m regex_change`):
     regex-change trace --pattern PATTERN --input TEXT [--json]
     regex-change export --old OLD --new NEW --output FILE [--force]
     regex-change check-cases FILE
-    regex-change serve [--port PORT]
+    regex-change serve [--port PORT] [--public]
 Exit codes are 0-4 as documented in docs/architecture/API.md (for example compare exits 1 for
 a changed language and 3 for INCONCLUSIVE).
 
